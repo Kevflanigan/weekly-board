@@ -517,6 +517,11 @@
   /* Shopping list aisle grouping and controls */
   .shopping-aisle-section{margin:14px 0 18px;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--surface)}
   .shopping-aisle-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;background:var(--bg);border-bottom:1px solid var(--border)}
+  .shopping-aisle-heading{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+  .shopping-aisle-section.dragging{position:relative;z-index:30;box-shadow:0 12px 28px rgba(0,0,0,.22);transform-origin:center;opacity:.97}
+  .shopping-aisle-section.dragging .shopping-aisle-heading{cursor:grabbing;background:var(--accent-soft)}
+  body.aisle-dragging{user-select:none;-webkit-user-select:none}
+  .shop-hint{margin:2px 0 -4px;font-size:12px;color:var(--ink-dim)}
   .shopping-aisle-heading h3{margin:0;font-family:'Fraunces',serif;font-size:17px;font-weight:600}
   .shopping-aisle-reorder{display:flex;gap:4px}.shopping-aisle-reorder .btn{padding:3px 9px;min-width:30px}.shopping-aisle-reorder .btn:disabled{opacity:.25}
   .shopping-aisle-section .shop-item{margin:0;border-radius:0;border:0;border-bottom:1px solid var(--border);gap:7px;padding:8px 9px}.shopping-aisle-section .shop-item:last-child{border-bottom:0}
@@ -2936,6 +2941,58 @@ water:0::1`;
     if (!STATE.shoppingAisleOrder.includes(aisle)) STATE.shoppingAisleOrder.push(aisle);
     renderShoppingView(); persist();
   }
+  // Hold an aisle heading, then drag it up or down. A quick swipe still just scrolls the page.
+  function enableAisleDrag(head, section) {
+    head.addEventListener('contextmenu', e => e.preventDefault());
+    head.addEventListener('pointerdown', e => {
+      if ((e.pointerType === 'mouse' && e.button !== 0) || e.target.closest('button')) return;
+      const parent = section.parentNode, sx = e.clientX, sy = e.clientY, pid = e.pointerId;
+      let timer = null, dragging = false, y = sy, grab = 0, raf = 0;
+      const secs = () => Array.from(parent.querySelectorAll(':scope > .shopping-aisle-section'));
+      const stopScroll = ev => ev.preventDefault();
+      function place() { section.style.transform = 'none'; const top = section.getBoundingClientRect().top; section.style.transform = 'translateY(' + (y - grab - top) + 'px)'; }
+      function reorderLive() {
+        const others = secs().filter(o => o !== section); let ref = null;
+        for (const o of others) { const r = o.getBoundingClientRect(); if (y < r.top + r.height / 2) { ref = o; break; } }
+        if (ref) { if (section.nextElementSibling !== ref) parent.insertBefore(section, ref); }
+        else if (others.length) { const last = others[others.length - 1]; if (last.nextElementSibling !== section) last.after(section); }
+      }
+      function tick() {
+        if (!dragging) return;
+        if (y < 90) window.scrollBy(0, -14); else if (y > window.innerHeight - 130) window.scrollBy(0, 14);
+        reorderLive(); place(); raf = requestAnimationFrame(tick);
+      }
+      function begin() {
+        dragging = true; try { head.setPointerCapture(pid); } catch (_) {}
+        grab = y - section.getBoundingClientRect().top;
+        section.classList.add('dragging'); document.body.classList.add('aisle-dragging');
+        if (navigator.vibrate) { try { navigator.vibrate(15); } catch (_) {} }
+        window.addEventListener('touchmove', stopScroll, { passive: false });
+        raf = requestAnimationFrame(tick);
+      }
+      function onMove(ev) {
+        if (ev.pointerId !== pid) return; y = ev.clientY;
+        if (!dragging) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 10) finish(false); return; }
+        ev.preventDefault();
+      }
+      function onUp(ev) { if (ev.pointerId === pid) finish(true); }
+      function finish(commit) {
+        clearTimeout(timer); cancelAnimationFrame(raf);
+        window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); window.removeEventListener('touchmove', stopScroll);
+        if (!dragging) return;
+        dragging = false; section.classList.remove('dragging'); section.style.transform = ''; document.body.classList.remove('aisle-dragging');
+        if (!commit) return;
+        const newVis = secs().map(o => o.dataset.aisle);
+        const order = (STATE.shoppingAisleOrder || DEFAULT_AISLES.slice()).slice(); newVis.forEach(a => { if (!order.includes(a)) order.push(a); });
+        const inVis = new Set(newVis); let k = 0;
+        const next = order.map(a => inVis.has(a) ? newVis[k++] : a);   // empty aisles keep their slots
+        if (next.join('|') !== order.join('|')) { STATE.shoppingAisleOrder = next; persist(); }
+        renderShoppingView();
+      }
+      window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
+      timer = setTimeout(begin, 450);
+    });
+  }
   function moveShoppingAisle(aisle, direction, visible) {
     const order = (STATE.shoppingAisleOrder || DEFAULT_AISLES.slice()).slice();
     if (!order.includes(aisle)) order.push(aisle);
@@ -3221,14 +3278,15 @@ water:0::1`;
     const order = (STATE.shoppingAisleOrder || DEFAULT_AISLES.slice()).slice();
     grouped.forEach((_, aisle) => { if (!order.includes(aisle)) order.push(aisle); });
     const vis = order.filter(aisle => grouped.has(aisle));
+    if (vis.length > 1) { const hint = document.createElement('p'); hint.className = 'shop-hint'; hint.textContent = 'Tip: hold an aisle name, then drag it to move it.'; shoppingListEl.appendChild(hint); }
     vis.forEach(aisle => {
-      const section = document.createElement('section'); section.className = 'shopping-aisle-section';
+      const section = document.createElement('section'); section.className = 'shopping-aisle-section'; section.dataset.aisle = aisle;
       const head = document.createElement('div'); head.className = 'shopping-aisle-heading';
       const h = document.createElement('h3'); h.textContent = aisle; head.appendChild(h);
       const reorder = document.createElement('div'); reorder.className = 'shopping-aisle-reorder';
       const up = document.createElement('button'); up.type = 'button'; up.className = 'btn ghost'; up.textContent = '↑'; up.title = 'Move aisle up'; up.setAttribute('aria-label','Move '+aisle+' up'); up.disabled = vis.indexOf(aisle) === 0; up.addEventListener('click', () => moveShoppingAisle(aisle,-1,vis));
       const down = document.createElement('button'); down.type = 'button'; down.className = 'btn ghost'; down.textContent = '↓'; down.title = 'Move aisle down'; down.setAttribute('aria-label','Move '+aisle+' down'); down.disabled = vis.indexOf(aisle) === vis.length-1; down.addEventListener('click', () => moveShoppingAisle(aisle,1,vis));
-      reorder.append(up,down); head.appendChild(reorder); section.appendChild(head);
+      reorder.append(up,down); head.appendChild(reorder); section.appendChild(head); enableAisleDrag(head, section);
       grouped.get(aisle).forEach(text => {
         const row = document.createElement('div');
         row.className = 'shop-item' + (shoppingChecked[text.toLowerCase()] ? ' checked' : '');
@@ -5157,7 +5215,7 @@ ${shoppingHtml}
     return true;
   }
   // Pull the account's current name from the server, so a rename made on another phone arrives within about a minute.
-  var BUILD = '2026-11-25.12';   // shown in Settings so you can tell which copy of the app a phone is running
+  var BUILD = '2026-11-25.13';   // shown in Settings so you can tell which copy of the app a phone is running
   var nameCheck = 'not run yet';
   async function refreshAccountBoardName() {
     if (document.hidden || !auth || !auth.configured || !auth.user()) return;
