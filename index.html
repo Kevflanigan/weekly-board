@@ -1321,6 +1321,7 @@ water:0::1`;
   function validate(mode, f) {
     const email = String(f.email || "").trim(), pw = String(f.password || "");
     if (mode !== "reset" && !EMAIL_RE.test(email)) return "Enter a valid email address.";
+    if (mode === "verify") return /^\d{6,10}$/.test(String(f.code || "").replace(/\s+/g, "")) ? "" : "Enter the code from your email (numbers only).";
     if (mode === "forgot" || mode === "magic") return "";
     if (mode === "signup" && f.boardName !== undefined) { const b = cleanBoardName(f.boardName); if (!b.ok) return b.error; }
     if (mode === "signin") return pw ? "" : "Enter your password.";
@@ -1344,7 +1345,7 @@ water:0::1`;
     const m = String((e && e.message) || e || "");
     if (/invalid login/i.test(m)) return "That email and password don't match. Check them and try again.";
     if (/already registered|already been registered/i.test(m)) return "That email already has an account. Try signing in.";
-    if (/not confirmed/i.test(m)) return "Confirm your email first. Check your inbox for the link.";
+    if (/not confirmed/i.test(m)) return "Confirm your email first. Enter the code we emailed you, or ask for a new one.";
     if (/rate limit|too many|security purposes/i.test(m)) return "Too many attempts. Wait a minute and try again.";
     if (/weak|password should/i.test(m)) return "That password is too easy to guess. Try a longer one.";
     if (/network|fetch/i.test(m)) return "Couldn't reach the sign-in service. Check your connection.";
@@ -1355,7 +1356,8 @@ water:0::1`;
     signup: ["Create your account", "Keeps your household safe and recoverable. We only use your email to sign you in and send account emails.", "Create account"],
     forgot: ["Reset your password", "We'll email you a link to choose a new one.", "Send reset link"],
     magic: ["Sign in with a link", "No password needed. We'll email you a link that signs you in.", "Send sign-in link"],
-    reset: ["Choose a new password", "At least 8 characters, with letters and a number.", "Save new password"]
+    reset: ["Choose a new password", "At least 8 characters, with letters and a number.", "Save new password"],
+    verify: ["Enter your code", "We emailed you a code. Type it here to confirm your email. There is no link to tap, so you stay in this app.", "Confirm email"]
   };
   const CSS = `.bodauth{position:fixed;inset:0;z-index:350;overflow:auto;background:var(--bg,#FDFBF7);color:var(--ink,#1C1917);font-family:inherit;display:flex;flex-direction:column}
 .bodauth-head{padding:calc(env(safe-area-inset-top,0px) + 28px) 24px 28px;background:radial-gradient(70% 140% at 15% 0%,rgba(224,86,56,.38),transparent 62%),#1d1a17}
@@ -1405,7 +1407,7 @@ water:0::1`;
     const ctrl = { configured: false, client: null, user: () => null, open() {}, close() {}, signOut: async () => {}, ready: Promise.resolve() };
     if (!cfg.url || !cfg.anonKey || !root.supabase) return ctrl;
     const sb = root.supabase.createClient(cfg.url, cfg.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
-    let user = null, ov = null, mode = "signin", lastId = null;
+    let user = null, ov = null, mode = "signin", lastId = null, pendingEmail = "";
     const SINCE = "bodauth.since", allowSkip = cfg.allowSkip !== false;
     const ls = { get: k => { try { return root.localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { root.localStorage.setItem(k, v); } catch (e) { /* ignore */ } }, del: k => { try { root.localStorage.removeItem(k); } catch (e) { /* ignore */ } } };
     const stamp = force => { if (force || !ls.get(SINCE)) ls.set(SINCE, String(Date.now())); };
@@ -1415,7 +1417,7 @@ water:0::1`;
 
     const el = (tag, cls, text, parent) => { const e = D.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; };
     function close() { if (ov) { ov.remove(); ov = null; } }
-    function open(m, notice) {
+    function open(m, notice, noticeOk) {
       mode = m || "signin"; close();
       ov = el("div", "bodauth"); ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", COPY[mode][0]);
       const head = el("div", "bodauth-head", null, ov), logo = el("div", "bodauth-logo", "Bored", head); el("b", "", "of", logo); logo.appendChild(D.createTextNode("Dinner"));
@@ -1426,9 +1428,11 @@ water:0::1`;
       const say = (t, ok) => { msg.className = "bodauth-msg" + (t ? (ok ? " ok" : " err") : ""); msg.textContent = t || ""; };
       const field = (label, type, ac, id) => { const w = el("div", "", null, form); el("label", "", label, w).htmlFor = id; const i = el("input", "", null, w); i.id = id; i.type = type; i.autocomplete = ac; return i; };
       const email = mode === "reset" ? null : field("Email", "email", "email", "ba-email");
-      if (email) { email.autocapitalize = "off"; email.spellcheck = false; }
+      if (email) { email.autocapitalize = "off"; email.spellcheck = false; if (mode === "verify" && pendingEmail) email.value = pendingEmail; }
+      let code = null;
+      if (mode === "verify") { code = field("Code from your email", "text", "one-time-code", "ba-code"); code.inputMode = "numeric"; code.maxLength = 12; code.placeholder = "e.g. 123456"; }
       let pw = null, conf = null;
-      if (mode !== "forgot" && mode !== "magic") {
+      if (mode !== "forgot" && mode !== "magic" && mode !== "verify") {
         pw = field("Password", "password", mode === "signin" ? "current-password" : "new-password", "ba-pw");
         const t = el("button", "", "Show", pw.parentNode); t.type = "button"; pw.parentNode.classList.add("bodauth-pw");
         t.addEventListener("click", () => { const s = pw.type === "password"; pw.type = s ? "text" : "password"; t.textContent = s ? "Hide" : "Show"; });
@@ -1442,7 +1446,7 @@ water:0::1`;
       const go = el("button", "bodauth-go", c[2], form); go.type = "submit";
       form.addEventListener("submit", async ev => {
         ev.preventDefault(); say("");
-        const f = { email: email && email.value, password: pw && pw.value, confirm: conf ? conf.value : undefined, boardName: bn ? bn.value : undefined }, bad = validate(mode, f);
+        const f = { email: email && email.value, code: code ? code.value : undefined, password: pw && pw.value, confirm: conf ? conf.value : undefined, boardName: bn ? bn.value : undefined }, bad = validate(mode, f);
         if (bad) { say(bad); return; }
         go.disabled = true;
         try {
@@ -1450,16 +1454,20 @@ water:0::1`;
           if (mode === "signin") { const { error } = await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.password }); if (error) throw error; stamp(true); close(); }
           else if (mode === "signup") {
             const { data, error } = await sb.auth.signUp({ email: f.email.trim(), password: f.password, options: Object.assign({ emailRedirectTo: here }, bn ? { data: { board_name: cleanBoardName(bn.value).value } } : {}) }); if (error) throw error;   // kept on the account, so it is there after email confirmation
-            if (data.session) close(); else say("Check your inbox and tap the link in the email. It opens in your browser, so afterwards come back to this app and sign in.", true);
-          } else if (mode === "magic") { const { error } = await sb.auth.signInWithOtp({ email: f.email.trim(), options: { emailRedirectTo: here, shouldCreateUser: true } }); if (error) throw error; say("If that email can sign in, a link is on its way. Open it on this device.", true); }
+            if (data.session) close(); else { pendingEmail = f.email.trim(); open("verify", "Account created. We have emailed you a code. Check your inbox (and Junk), then type it below.", true); return; }
+          } else if (mode === "verify") { const { error } = await sb.auth.verifyOtp({ email: f.email.trim(), token: String(f.code).replace(/\s+/g, ""), type: "signup" }); if (error) throw error; stamp(true); close(); }
+          else if (mode === "magic") { const { error } = await sb.auth.signInWithOtp({ email: f.email.trim(), options: { emailRedirectTo: here, shouldCreateUser: true } }); if (error) throw error; say("If that email can sign in, a link is on its way. Open it on this device.", true); }
           else if (mode === "forgot") { const { error } = await sb.auth.resetPasswordForEmail(f.email.trim(), { redirectTo: here }); if (error) throw error; say("If that email has an account, a reset link is on its way.", true); }
           else { const { error } = await sb.auth.updateUser({ password: f.password }); if (error) throw error; close(); }
-        } catch (e) { say(friendlyError(e)); }
+        } catch (e) {
+          if (mode === "signin" && /not confirmed/i.test(String((e && e.message) || e || ""))) { pendingEmail = f.email.trim(); open("verify", "Your email is not confirmed yet. Type the code we emailed you, or tap Send me a new code.", false); return; }
+          say(friendlyError(e));
+        }
         go.disabled = false;
       });
       const links = el("div", "bodauth-links", null, card), to = (t, m2) => { const b = el("button", "bodauth-link", t, links); b.type = "button"; b.addEventListener("click", () => open(m2)); };
       if (mode === "signin") {
-        to("Create an account", "signup"); to("Forgot password?", "forgot"); to("Email me a sign-in link instead", "magic");
+        to("Create an account", "signup"); to("Forgot password?", "forgot"); to("Email me a sign-in link instead", "magic"); to("I have a confirmation code", "verify");
         const join = el("button", "bodauth-join", "Click here to join your household", main);
         join.type = "button";
         join.addEventListener("click", () => {
@@ -1472,6 +1480,16 @@ water:0::1`;
         });
       }
       else if (mode === "signup") to("I already have an account", "signin");
+      else if (mode === "verify") {
+        const rs = el("button", "bodauth-link", "Send me a new code", links); rs.type = "button";
+        rs.addEventListener("click", async () => {
+          const em = String(email.value || "").trim(); if (!EMAIL_RE.test(em)) { say("Enter your email address first."); return; }
+          rs.disabled = true; say("");
+          try { const { error } = await sb.auth.resend({ type: "signup", email: em }); if (error) throw error; pendingEmail = em; say("A new code is on its way. Use the newest email.", true); } catch (e) { say(friendlyError(e)); }
+          rs.disabled = false;
+        });
+        to("Back to sign in", "signin");
+      }
       else if (mode === "forgot" || mode === "magic") to("Back to sign in", "signin");
       if (mode !== "reset" && allowSkip) { const skip = el("button", "bodauth-link bodauth-skip", "Continue without an account", main); skip.type = "button"; skip.addEventListener("click", () => { close(); hooks.onDismiss(); }); }
       { const legal = el("div", "bodauth-legal", null, main);
@@ -1479,7 +1497,7 @@ water:0::1`;
         const a1 = el("a", "", "Privacy policy", legal); a1.href = "https://boredofdinner.co.uk/privacy-policy"; a1.target = "_blank"; a1.rel = "noopener";
         legal.appendChild(D.createTextNode(" \u00b7 "));
         const a2 = el("a", "", "Account deletion", legal); a2.href = "https://boredofdinner.co.uk/account-deletion"; a2.target = "_blank"; a2.rel = "noopener"; }
-      if (notice) say(notice);
+      if (notice) say(notice, noticeOk);
       D.body.appendChild(ov); setTimeout(() => (email || pw || {}).focus && (email || pw).focus(), 50);
     }
     ctrl.open = open; ctrl.close = close;
@@ -1732,7 +1750,7 @@ water:0::1`;
     if (v && v !== LOCAL_ONLY && !/^(fb|jb|ex):/.test(v)) v = 'ex:' + v;   // earlier version stored a bare extendsclass id
     return v;
   }
-  function storeHousehold(id) { try { if (id) localStorage.setItem(HOUSEHOLD_KEY, id); else localStorage.removeItem(HOUSEHOLD_KEY); } catch (e) { /* ignore */ } }
+  function storeHousehold(id) { try { if (id) localStorage.setItem(HOUSEHOLD_KEY, id); else localStorage.removeItem(HOUSEHOLD_KEY); } catch (e) { /* ignore */ } if (typeof entitlementRefresh === 'function') setTimeout(entitlementRefresh, 0); }
   function setHousehold(id) {
     acctOnHouseholdSet(id);
     const prev = readStoredHousehold();
@@ -5006,6 +5024,8 @@ ${shoppingHtml}
   // ---- Subscription check: the server decides, the app only asks. Nothing is enforced or even requested for ordinary accounts while ENFORCE_SUBSCRIPTIONS is false. ----
   const ENT_CACHE = 'bodEntitlement', ENT_MAX_AGE = 24 * 3600 * 1000;
   var entitlement = null, entStatus = 'idle';   // idle | loading | ok | error
+  var hhEnt = null, hhStatus = 'idle';          // this device's household: is anyone in it on a trial or paying? idle | ok | error
+  const HH_CACHE = 'bodHhEntitlement';
   const previewLock = (location.search.match(/[?&]preview(Expired|Unverified)=1/) || [])[1] || '';   // design check only: ?previewExpired=1
   function entUntil(d) { const t = d && (d.state === 'trial' ? d.trial_ends_at : d.state === 'paid' ? d.entitled_until : d.state === 'grace' ? d.grace_until : null); return t ? Date.parse(t) : 0; }
   function cachedEntitlement() {   // the last good answer: usable briefly, and only while its own end date is still ahead
@@ -5015,23 +5035,48 @@ ${shoppingHtml}
     } catch (e) { /* ignore */ }
     return null;
   }
-  async function entitlementRefresh() {
-    if (!enforcing()) { if (entitlement) { entitlement = null; entStatus = 'idle'; showExpired(); } return; }
-    if (!auth || !auth.configured || !auth.user()) { entitlement = null; entStatus = 'idle'; showExpired(); return; }
-    entStatus = 'loading';
+  // Household cover: people who joined a household without their own account (or whose own trial has ended) are covered
+  // while anyone linked to that household is on a trial or paying. The server answers; the app only asks.
+  async function householdRefresh() {
+    const key = readStoredHousehold();
+    if (!auth || !auth.configured || !isRealHousehold(key)) { hhEnt = null; hhStatus = 'idle'; return; }
     try {
-      const r = await auth.client.rpc('get_entitlement');
+      const r = await auth.client.rpc('household_access', { _key: key });
       if (r.error || !r.data || typeof r.data.access !== 'boolean') throw new Error('unusable answer');
-      entitlement = r.data; entStatus = 'ok';
-      try { localStorage.setItem(ENT_CACHE, JSON.stringify({ uid: auth.user().id, at: Date.now(), data: r.data })); } catch (e) { /* ignore */ }
-    } catch (e) { entStatus = 'error'; entitlement = cachedEntitlement(); }   // a failed check never marks anyone as expired
+      hhEnt = r.data; hhStatus = 'ok';
+      try { localStorage.setItem(HH_CACHE, JSON.stringify({ key: key, at: Date.now(), data: r.data })); } catch (e) { /* ignore */ }
+    } catch (e) {
+      hhStatus = 'error'; hhEnt = null;   // a failed check never marks anyone as expired; a recent good answer is reused
+      try { const c = JSON.parse(localStorage.getItem(HH_CACHE) || 'null'); if (c && c.key === key && Date.now() - c.at < ENT_MAX_AGE && c.data && c.data.access) hhEnt = Object.assign({}, c.data, { stale: true }); } catch (e2) { /* ignore */ }
+    }
+  }
+  async function entitlementRefresh() {
+    if (!enforcing()) { if (entitlement || hhEnt) { entitlement = null; hhEnt = null; entStatus = 'idle'; hhStatus = 'idle'; showExpired(); } return; }
+    if (!auth || !auth.configured) { entitlement = null; hhEnt = null; entStatus = 'idle'; showExpired(); return; }
+    const signedIn = !!auth.user();
+    if (signedIn) {
+      entStatus = 'loading';
+      try {
+        const r = await auth.client.rpc('get_entitlement');
+        if (r.error || !r.data || typeof r.data.access !== 'boolean') throw new Error('unusable answer');
+        entitlement = r.data; entStatus = 'ok';
+        try { localStorage.setItem(ENT_CACHE, JSON.stringify({ uid: auth.user().id, at: Date.now(), data: r.data })); } catch (e) { /* ignore */ }
+      } catch (e) { entStatus = 'error'; entitlement = cachedEntitlement(); }   // a failed check never marks anyone as expired
+    } else { entitlement = null; entStatus = 'idle'; }
+    if (!signedIn || !(entitlement && entitlement.access)) await householdRefresh(); else { hhEnt = null; hhStatus = 'idle'; }
     showExpired(); renderAccountBox();
   }
   function lockMode() {   // '' = open, otherwise the screen to show
     if (previewLock) return previewLock.toLowerCase();
     if (!enforcing()) return '';
-    if (entitlement) return entitlement.access ? '' : (entitlement.state === 'unknown' ? 'unverified' : 'expired');
-    return entStatus === 'error' ? 'unverified' : '';   // still loading: do not flash a lock screen
+    if (entitlement && entitlement.access) return '';
+    if (hhEnt && hhEnt.access) return '';   // someone in this household is on a trial or paying
+    if (auth && auth.configured && auth.user()) {
+      if (entitlement) return entitlement.state === 'unknown' ? 'unverified' : (hhStatus === 'error' ? 'unverified' : 'expired');
+      return entStatus === 'error' ? 'unverified' : '';   // still loading: do not flash a lock screen
+    }
+    if (hhEnt) return 'member';   // joined a household without an account, and nobody in it is covered
+    return hhStatus === 'error' ? 'unverified' : '';
   }
   const STORE_MANAGE_URL = /Android/i.test(navigator.userAgent) ? 'https://play.google.com/store/account/subscriptions?sku=bod_premium_monthly&package=com.boredofdinner.myapp' : /iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'https://apps.apple.com/account/subscriptions' : '';
   // ---- Purchases bridge: the page asks purchasesApi() to buy; in the Android app that is AppMint's RevenueCat connection ----
@@ -5094,7 +5139,13 @@ ${shoppingHtml}
     const msg = document.createElement('div'); msg.className = 'scan-note'; msg.setAttribute('role', 'status'); msg.style.margin = '10px 0';
     const say = t => { msg.textContent = t; };
     const btn = (t, c, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + c; b.textContent = t; b.style.cssText = 'width:100%;margin-top:8px'; b.addEventListener('click', fn); box.appendChild(b); return b; };
-    if (mode === 'expired') {
+    if (mode === 'member') {
+      add('This household needs a subscription', 'h2');
+      add('The free trial or subscription for this household has ended. Ask the person who set it up to subscribe, or sign in or create your own account to subscribe yourself.', 'div', 'rc-empty');
+      btn('Sign in or create an account', 'primary', () => { if (auth && auth.configured) auth.open('signin'); });
+      btn('Try again', 'ghost', async () => { say('Checking\u2026'); await entitlementRefresh(); if (lockMode()) say('This household still has no active subscription.'); });
+      box.appendChild(msg);
+    } else if (mode === 'expired') {
       add('You are no longer subscribed to Bored of Dinner', 'h2');
       add('Your free trial or subscription has ended. Subscribe to continue using your meal planner, shuffle dinner ideas and manage your meals and shopping lists.', 'div', 'rc-empty');
       btn('Subscribe for \u00a31.99/month', 'primary', () => startSubscribe(say));
@@ -5109,11 +5160,11 @@ ${shoppingHtml}
       box.appendChild(msg);
     }
     if (previewLock) btn('Close preview', 'ghost', () => { ov.remove(); });
-    else btn('Log out', 'ghost', () => { if (auth && auth.configured) auth.signOut(); });
+    else if (mode !== 'member') btn('Log out', 'ghost', () => { if (auth && auth.configured) auth.signOut(); });
     document.body.appendChild(ov);
   }
   function entitlementLine() {
-    const e = entitlement; if (!enforcing() || !e) return '';
+    const e = entitlement; if (!enforcing()) return ''; if (hhEnt && hhEnt.access && (!e || !e.access)) return 'Covered by your household\u2019s subscription.'; if (!e) return '';
     const d = x => new Date(x).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
     const t = e.state === 'trial' ? 'Free trial ends ' + d(e.trial_ends_at) : e.state === 'paid' ? 'Subscribed until ' + d(e.entitled_until) : e.state === 'grace' ? 'Payment problem: please update your payment method in your store account.' : 'Not subscribed.';
     return t + (e.stale ? ' (last checked earlier)' : '');
@@ -5125,11 +5176,12 @@ ${shoppingHtml}
     document.addEventListener('visibilitychange', () => { if (!document.hidden) entitlementRefresh(); }); setInterval(entitlementRefresh, 15 * 60 * 1000);   // on app resume and every 15 minutes
     BODAUTH.notifyInAppBrowser();   // explains what to do if an email link opened inside Gmail/Outlook/etc.
     auth = BODAUTH.create({ url: SUPABASE_URL, anonKey: SUPABASE_KEY, appUrl: location.origin + location.pathname, allowSkip: !REQUIRE_LOGIN, maxSessionDays: SESSION_DAYS, askBoardName: true,
-      hooks: { onSignedIn: acctSignedIn, onSignedOut: info => { acctConflict = null; entitlement = null; entStatus = 'idle'; showExpired(); try { const P = purchasesApi(); if (P && P.logout) P.logout(); } catch (e) { /* ignore */ } acctNameOverride = ''; boardNameError = ''; closeBoardPrompt(); renderBoardName(); renderAccountBox(); auth.open('signin', info && info.expired ? 'Your 30-day sign-in has ended. Please sign in again.' : info && info.unexpected ? 'You were signed out because your sign-in could not be restored. Please sign in again.' : ''); }, onDismiss: () => { try { localStorage.setItem('bodNoAuth', '1'); } catch (e) { /* ignore */ } } } });
+      hooks: { onSignedIn: acctSignedIn, onSignedOut: info => { acctConflict = null; entitlement = null; entStatus = 'idle'; hhEnt = null; hhStatus = 'idle'; showExpired(); setTimeout(entitlementRefresh, 0); try { const P = purchasesApi(); if (P && P.logout) P.logout(); } catch (e) { /* ignore */ } acctNameOverride = ''; boardNameError = ''; closeBoardPrompt(); renderBoardName(); renderAccountBox(); auth.open('signin', info && info.expired ? 'Your 30-day sign-in has ended. Please sign in again.' : info && info.unexpected ? 'You were signed out because your sign-in could not be restored. Please sign in again.' : ''); }, onDismiss: () => { try { localStorage.setItem('bodNoAuth', '1'); } catch (e) { /* ignore */ } } } });
     auth.ready.then(() => {
       let skip = false; try { skip = !!localStorage.getItem('bodNoAuth'); } catch (e) { /* ignore */ }
       if (auth.configured && !auth.user() && !/type=recovery/.test(location.hash) && (REQUIRE_LOGIN || (!readStoredHousehold() && !skip))) auth.open('signin');
       renderAccountBox();
+      if (auth.configured && !auth.user()) entitlementRefresh();   // someone who joined a household without an account
     });
   }
   window.addEventListener('load', authInit);
@@ -5222,7 +5274,7 @@ ${shoppingHtml}
     return true;
   }
   // Pull the account's current name from the server, so a rename made on another phone arrives within about a minute.
-  var BUILD = '2026-12-05.1';    // shown in Settings so you can tell which copy of the app a phone is running
+  var BUILD = '2026-12-05.3';    // shown in Settings so you can tell which copy of the app a phone is running
   var nameCheck = 'not run yet';
   async function refreshAccountBoardName() {
     if (document.hidden || !auth || !auth.configured || !auth.user()) return;
