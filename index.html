@@ -6,6 +6,13 @@
 <title>Bored of Dinner</title>
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#1C1917">
+<script>
+/* Remember how this page was opened. The sign-in library tidies the web address, so this has to run first. */
+(function () { try {
+  var hp = new URLSearchParams((location.hash || '').replace(/^#/, '')), qp = new URLSearchParams(location.search || '');
+  window.__bodLanding = { type: hp.get('type') || qp.get('type') || '', error: hp.get('error_code') || qp.get('error_code') || '' };
+} catch (e) { window.__bodLanding = { type: '', error: '' }; } })();
+</script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1443,7 +1450,7 @@ water:0::1`;
           if (mode === "signin") { const { error } = await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.password }); if (error) throw error; stamp(true); close(); }
           else if (mode === "signup") {
             const { data, error } = await sb.auth.signUp({ email: f.email.trim(), password: f.password, options: Object.assign({ emailRedirectTo: here }, bn ? { data: { board_name: cleanBoardName(bn.value).value } } : {}) }); if (error) throw error;   // kept on the account, so it is there after email confirmation
-            if (data.session) close(); else say("Check your inbox to confirm your email, then sign in.", true);
+            if (data.session) close(); else say("Check your inbox and tap the link in the email. It opens in your browser, so afterwards come back to this app and sign in.", true);
           } else if (mode === "magic") { const { error } = await sb.auth.signInWithOtp({ email: f.email.trim(), options: { emailRedirectTo: here, shouldCreateUser: true } }); if (error) throw error; say("If that email can sign in, a link is on its way. Open it on this device.", true); }
           else if (mode === "forgot") { const { error } = await sb.auth.resetPasswordForEmail(f.email.trim(), { redirectTo: here }); if (error) throw error; say("If that email has an account, a reset link is on its way.", true); }
           else { const { error } = await sb.auth.updateUser({ password: f.password }); if (error) throw error; close(); }
@@ -5215,7 +5222,7 @@ ${shoppingHtml}
     return true;
   }
   // Pull the account's current name from the server, so a rename made on another phone arrives within about a minute.
-  var BUILD = '2026-12-02.1';    // shown in Settings so you can tell which copy of the app a phone is running
+  var BUILD = '2026-12-05.1';    // shown in Settings so you can tell which copy of the app a phone is running
   var nameCheck = 'not run yet';
   async function refreshAccountBoardName() {
     if (document.hidden || !auth || !auth.configured || !auth.user()) return;
@@ -5669,5 +5676,36 @@ if ('serviceWorker' in navigator) {
   if (/[?&]nosw=1/.test(location.search)) navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); }).catch(function () {});
   else if (location.protocol === 'https:') window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
 }
+</script>
+<script>
+/* After someone taps the confirmation link in their email it opens in the phone's browser, not the app.
+   This screen says so plainly and tells them what to do next. It never appears inside the Android app. */
+(function () {
+  var L = window.__bodLanding || {};
+  var ok = L.type === 'signup', bad = !!L.error;
+  if (!ok && !bad) return;
+  function show() {
+    if (window.AppMint || window.BODPurchases) return;       // already inside the app: nothing to explain
+    var D = document, ov = D.createElement('div');
+    ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:calc(20px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px));background:var(--bg,#1C1917);color:var(--ink,#FDFBF7);font-family:\'Space Mono\',monospace;overflow:auto;';
+    var card = D.createElement('div'); card.style.cssText = 'max-width:420px;width:100%;text-align:center;';
+    function add(tag, text, css, parent) { var e = D.createElement(tag); e.textContent = text; if (css) e.style.cssText = css; (parent || card).appendChild(e); return e; }
+    add('div', ok ? '\u2713' : '!', 'font-size:44px;line-height:1;margin-bottom:14px;color:var(--accent,#E05638);');
+    add('h1', ok ? 'Email confirmed' : 'That link has expired or was already used', 'font-size:22px;margin:0 0 12px;');
+    if (ok) {
+      add('p', 'Your account is ready. Now go back to the Bored of Dinner app on your phone and sign in with your email and password.', 'font-size:15px;line-height:1.5;margin:0 0 10px;');
+      add('p', 'Tip: switch apps or tap the Bored of Dinner icon on your home screen.', 'font-size:13px;line-height:1.5;margin:0 0 22px;opacity:.8;');
+    } else {
+      add('p', 'Don\u2019t worry. If you have already confirmed your email, go back to the Bored of Dinner app and sign in. If not, open the app, tap Sign in, then choose \u201cEmail me a sign-in link instead\u201d.', 'font-size:15px;line-height:1.5;margin:0 0 22px;');
+    }
+    var a = add('a', 'Open Bored of Dinner on Google Play', 'display:block;padding:13px 16px;border-radius:10px;background:var(--accent,#E05638);color:#fff;text-decoration:none;font-weight:700;margin-bottom:12px;');
+    a.href = 'https://play.google.com/store/apps/details?id=com.boredofdinner.myapp';
+    var b = add('button', 'Use the website instead', 'display:block;width:100%;padding:12px 16px;border-radius:10px;border:1px solid currentColor;background:transparent;color:inherit;font:inherit;cursor:pointer;');
+    b.type = 'button'; b.addEventListener('click', function () { ov.remove(); });
+    ov.appendChild(card); D.body.appendChild(ov);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
+})();
 </script>
 </body></html>
