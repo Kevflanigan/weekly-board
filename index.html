@@ -708,6 +708,15 @@
   .c2-badge{gap:4px;padding:0 7px;font-size:10.5px;min-height:23px}
   .c2-people select{width:42px;padding:2px 0 2px 7px;font-size:14px}
   .c2-ctrl{gap:4px}
+
+  /* ---- day time meter + meal complexity ---- */
+  .c2-time{display:inline-flex;align-items:center;gap:3px;align-self:flex-start;margin:5px 0 0 -6px;padding:7px 6px;border:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .c2-time i{width:6px;height:6px;border-radius:50%;background:var(--ink-dim);opacity:.28}
+  .c2-time.set i.on{background:var(--accent);opacity:1}
+  .c2-time:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:8px}
+  .c2-effort{cursor:default}
+  .c2-effort.over{box-shadow:0 0 0 1.5px var(--accent) inset}
+  #mealEffortSelect{min-width:0}
 </style>
 </head>
 <body>
@@ -958,6 +967,12 @@
         <option value="semi-healthy" selected="">Semi-healthy</option>
         <option value="indulgent">Indulgent</option>
         <option value="home-cooked">Home-cooked</option>
+      </select>
+      <select id="mealEffortSelect" aria-label="Meal complexity">
+        <option value="" selected="">Complexity: auto</option>
+        <option value="quick">Easy</option>
+        <option value="moderate">Medium</option>
+        <option value="high">High</option>
       </select>
       <button class="btn" id="addMealBtn">Add</button>
     </div>
@@ -1608,6 +1623,7 @@ water:0::1`;
     if (Array.isArray(m.method)) out.method = m.method.map(x => s(x, 1000)).filter(Boolean).slice(0, 100);
     for (const k of ["servings", "prep", "cook"]) if (m[k] != null && m[k] !== "") out[k] = s(m[k], 20);
     if (m.notes) out.notes = s(m.notes, 3000);
+    if (m.effort === "quick" || m.effort === "moderate" || m.effort === "high") out.effort = m.effort;
     if (m.cal && typeof m.cal === "object") {
       const per = Number(m.cal.per), items = {};
       if (m.cal.items && typeof m.cal.items === "object") for (const [k, v] of Object.entries(m.cal.items)) { const n = Number(v); if (k !== "__proto__" && numOk(n)) items[lc(s(k, 100))] = n; }
@@ -2149,7 +2165,7 @@ water:0::1`;
 
   function shuffle(arr) { const a=arr.slice(); for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 
-  function drawFromBag(category) {
+  function drawFromBag(category, iso) {
     const pool = categoryCandidates(category);
     if (pool.length === 0) return null;
     if (!bags[category] || bags[category].length === 0) {
@@ -2158,12 +2174,23 @@ water:0::1`;
       // matching meals go last so .pop() draws them first
       bags[category] = shuffle(rest.map(m => m.id)).concat(shuffle(matching.map(m => m.id)));
     }
-    return bags[category].pop();
+    const bag = bags[category];
+    if (iso) {   // take the next meal in the bag that suits this day's time/complexity
+      const byId = {}; pool.forEach(m => { byId[m.id] = m; });
+      const inBag = bag.map(id => byId[id]).filter(Boolean);
+      if (inBag.length) {
+        const ok = new Set(bestForDay(inBag, iso).map(m => m.id));
+        for (let i = bag.length - 1; i >= 0; i--) if (ok.has(bag[i])) return bag.splice(i, 1)[0];
+      }
+    }
+    return bag.pop();
   }
 
   function shuffleAll() {
     bags = {};
-    weekDates().forEach(iso => { B().plan[iso] = drawFromBag(categoryFor(iso)) || null; });
+    // fill the tightest days first so they get the easy meals before the bag runs down
+    const rank = iso => (B().dayEffort && EFFORT_RANK[B().dayEffort[iso]]) || 9;
+    weekDates().slice().sort((a, b) => rank(a) - rank(b)).forEach(iso => { B().plan[iso] = drawFromBag(categoryFor(iso), iso) || null; });
     render(); persist();
   }
 
@@ -2174,16 +2201,17 @@ water:0::1`;
     const current = B().plan[iso];
     let choices = pool.filter(m => m.id !== current);
     if (choices.length === 0) choices = pool;
+    choices = bestForDay(choices, iso);
     B().plan[iso] = choices[Math.floor(Math.random()*choices.length)].id;
     render(); persist();
   }
 
-  // Prep effort is a property of the DAY (a busy Tuesday stays busy), so swapping meals never moves it.
+  // A day's time/effort setting belongs to the DAY (a busy Tuesday stays busy), so swapping meals never moves it.
   // Stored per board as { 'YYYY-MM-DD': 'quick' | 'moderate' | 'high' }; a missing key means "not set".
   const EFFORT_LEVELS = [
-    { id: 'quick',    label: 'Easy',     dots: 1, hint: 'low prep, minimal hands-on time' },
-    { id: 'moderate', label: 'Medium',   dots: 2, hint: 'standard everyday prep' },
-    { id: 'high',     label: 'High',     dots: 3, hint: 'more involved, extra ingredients or steps' }
+    { id: 'quick',    label: 'Easy',     dots: 1, hint: 'a quick one, minimal prep' },
+    { id: 'moderate', label: 'Medium',   dots: 2, hint: 'some time for standard prep' },
+    { id: 'high',     label: 'High',     dots: 3, hint: 'plenty of time for a more involved meal' }
   ];
   function normalizeEffort(e) {
     const out = {};
@@ -2199,6 +2227,43 @@ water:0::1`;
     render(); persist();
   }
 
+  // ---- Meal complexity ----
+  // Each meal has a complexity: the user's own choice (meal.effort) or, when left on Auto, a rough estimate
+  // from ingredient count, chopping/prep notes and prep time. A day's setting is the most complexity that day can take.
+  const EFFORT_RANK = { quick: 1, moderate: 2, high: 3 };
+  function parseMins(v) {
+    const t = String(v == null ? '' : v).toLowerCase().trim(); if (!t) return 0;
+    let m = 0, h = t.match(/(\d+(?:\.\d+)?)\s*h/), mm = t.match(/(\d+)\s*m/);
+    if (h) m += parseFloat(h[1]) * 60; if (mm) m += parseInt(mm[1], 10);
+    if (!h && !mm && /^\d+$/.test(t)) m = parseInt(t, 10);
+    return m;
+  }
+  function estimateMealEffort(meal) {
+    const ings = Array.isArray(meal.ingredients) ? meal.ingredients.length : 0;
+    const prepNotes = Array.isArray(meal.amounts) ? meal.amounts.filter(a => a && a.prep).length : 0;
+    const score = ings + 1.5 * prepNotes + parseMins(meal.prep) / 5 - (meal.category === 'traybake' ? 2 : 0);
+    return score <= 8 ? 'quick' : score <= 13 ? 'moderate' : 'high';
+  }
+  function mealEffortId(meal) {
+    if (!meal) return null;
+    if (EFFORT_RANK[meal.effort]) return meal.effort;
+    if (typeof meal.id === 'string' && meal.id.indexOf('freezer:') === 0) return 'quick';   // freezer pick = no real cooking
+    return estimateMealEffort(meal);
+  }
+  function effortLevel(id) { return EFFORT_LEVELS.find(l => l.id === id) || null; }
+  // true when the meal is within what the day allows (day not set = anything goes)
+  function mealFitsDay(meal, iso) {
+    const day = B().dayEffort && B().dayEffort[iso]; if (!day) return true;
+    return EFFORT_RANK[mealEffortId(meal)] <= EFFORT_RANK[day];
+  }
+  // Prefer meals that fit the day; if nothing fits, fall back to the easiest ones rather than leave it blank.
+  function bestForDay(meals, iso) {
+    const fit = meals.filter(m => mealFitsDay(m, iso));
+    if (fit.length) return fit;
+    const lo = Math.min.apply(null, meals.map(m => EFFORT_RANK[mealEffortId(m)]));
+    return meals.filter(m => EFFORT_RANK[mealEffortId(m)] === lo);
+  }
+
   // Exchanges only the two day assignments (meal ids, "freezer:" picks, takeaway/dining out, or empty). No recipe is touched.
   function swapDays(a, b) {
     const pl = B().plan, x = pl[a] || null, y = pl[b] || null;
@@ -2211,6 +2276,9 @@ water:0::1`;
     const name = mealNameInput.value.trim();
     if (!name) { mealNameInput.focus(); return; }
     const meal = { id: genId('m'), name, category: mealTypeSelect.value === 'lunch' ? mealLunchCategorySelect.value : mealCategorySelect.value, ingredients: [] };
+    const effSel = document.getElementById('mealEffortSelect');
+    if (effSel && EFFORT_RANK[effSel.value]) meal.effort = effSel.value;   // blank = Auto (estimated)
+    if (effSel) effSel.value = '';
     STATE.meals.push(meal);
     mealNameInput.value = '';
     render(); persist();
@@ -2637,20 +2705,27 @@ water:0::1`;
     const dowEl = document.createElement('div'); dowEl.className = 'cal-dow-primary'; dowEl.textContent = dn;
     const dateEl = document.createElement('div'); dateEl.className = 'c2-date'; dateEl.textContent = shortDate(iso);
     dayWrap.appendChild(dowEl); dayWrap.appendChild(dateEl);
+    {   // how much time/effort this day has: tap to cycle Easy > Medium > High > not set
+      const dl = getEffort(iso);
+      const tm = document.createElement('button'); tm.type = 'button'; tm.className = 'c2-time' + (dl ? ' set' : '');
+      tm.setAttribute('aria-label', dn + ' time available: ' + (dl ? dl.label + ' (' + dl.hint + ')' : 'not set') + '. Tap to change.');
+      tm.title = dl ? 'Time for this day: ' + dl.label + ' (tap to change)' : 'Set how much time you have this day';
+      for (let k = 1; k <= 3; k++) { const o = document.createElement('i'); if (dl && k <= dl.dots) o.className = 'on'; tm.appendChild(o); }
+      tm.addEventListener('click', e => { e.stopPropagation(); cycleEffort(iso); });
+      dayWrap.appendChild(tm);
+    }
     cell.appendChild(dayWrap);
 
     // Badges: complexity first, then meal type. Both are plain buttons so nothing is lost.
     const badges = document.createElement('div'); badges.className = 'c2-badges';
-    if (!special) {
-      const lvl = getEffort(iso);
-      const eb = document.createElement('button'); eb.type = 'button';
-      eb.className = 'c2-badge c2-effort' + (lvl ? ' e-' + lvl.id : ' unset');
-      eb.setAttribute('aria-label', dn + ' prep effort: ' + (lvl ? lvl.label + ' (' + lvl.hint + ')' : 'not set') + '. Tap to change.');
-      eb.title = lvl ? lvl.label + ': ' + lvl.hint + ' (tap to change)' : 'Set prep effort';
+    if (meal) {
+      const lvl = effortLevel(mealEffortId(meal)), over = !mealFitsDay(meal, iso);
+      const eb = document.createElement('span');
+      eb.className = 'c2-badge c2-effort e-' + lvl.id + (over ? ' over' : '');
+      eb.title = 'Complexity: ' + lvl.label + (meal.effort ? '' : ' (estimated)') + (over ? ' \u2013 more than this day has time for' : '');
       const dots = document.createElement('span'); dots.className = 'c2-dots'; dots.setAttribute('aria-hidden', 'true');
-      for (let k = 1; k <= 3; k++) { const o = document.createElement('i'); if (lvl && k <= lvl.dots) o.className = 'on'; dots.appendChild(o); }
-      eb.appendChild(dots); eb.appendChild(document.createTextNode(lvl ? lvl.label : 'Effort'));
-      eb.addEventListener('click', e => { e.stopPropagation(); cycleEffort(iso); });
+      for (let k = 1; k <= 3; k++) { const o = document.createElement('i'); if (k <= lvl.dots) o.className = 'on'; dots.appendChild(o); }
+      eb.appendChild(dots); eb.appendChild(document.createTextNode(lvl.label));
       badges.appendChild(eb);
     }
     const tb = document.createElement('button'); tb.type = 'button'; tb.className = 'c2-badge c2-type';
@@ -5375,7 +5450,7 @@ ${shoppingHtml}
     return true;
   }
   // Pull the account's current name from the server, so a rename made on another phone arrives within about a minute.
-  var BUILD = '2026-12-17.3';    // shown in Settings so you can tell which copy of the app a phone is running
+  var BUILD = '2026-12-17.4';    // shown in Settings so you can tell which copy of the app a phone is running
   var nameCheck = 'not run yet';
   async function refreshAccountBoardName() {
     if (document.hidden || !auth || !auth.configured || !auth.user()) return;
@@ -5518,6 +5593,7 @@ ${shoppingHtml}
   function renderRecipeView(m, body) {
     const bits = [];
     if (m.servings) bits.push('Serves ' + m.servings);
+    bits.push('Complexity ' + effortLevel(mealEffortId(m)).label + (EFFORT_RANK[m.effort] ? '' : ' (est.)'));
     if (m.prep) bits.push('Prep ' + minutesLabel(m.prep));
     if (m.cook) bits.push('Cook ' + minutesLabel(m.cook));
     if (/^\d+$/.test(String(m.prep || '').trim()) && /^\d+$/.test(String(m.cook || '').trim())) bits.push('Total ' + (parseInt(m.prep, 10) + parseInt(m.cook, 10)) + ' min');
@@ -5571,6 +5647,13 @@ ${shoppingHtml}
       lab.appendChild(inp); metaRow.appendChild(lab);
     });
     bb.appendChild(metaRow);
+    const effLab = mk('label', '', 'Complexity'); effLab.style.cssText = 'display:block;margin-top:12px';
+    const effSel = mk('select', 'rc-in'); effSel.setAttribute('aria-label', 'Meal complexity');
+    const autoOpt = mk('option', '', 'Auto (estimated: ' + effortLevel(estimateMealEffort(m)).label + ')'); autoOpt.value = ''; effSel.appendChild(autoOpt);
+    EFFORT_LEVELS.forEach(l => { const o = mk('option', '', l.label); o.value = l.id; effSel.appendChild(o); });
+    effSel.value = EFFORT_RANK[m.effort] ? m.effort : '';
+    effSel.addEventListener('change', () => { if (EFFORT_RANK[effSel.value]) m.effort = effSel.value; else delete m.effort; persist(); });
+    effLab.appendChild(effSel); bb.appendChild(effLab);
     body.appendChild(bb);
 
     // Reuse the same camera/gallery recipe scanner used by the New Recipe flow, but update this recipe in place.
