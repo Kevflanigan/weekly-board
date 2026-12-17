@@ -296,6 +296,16 @@
   .cal-dice { flex:none; width:36px; height:36px; border-radius:10px; border:none; background:var(--accent-soft); color:#57534E; font-size:17px; display:flex; align-items:center; justify-content:center; padding:0; }
   .cal-dice:disabled { opacity:.35; }
   .day-servings{display:flex;align-items:center;gap:3px;margin-left:auto;flex:none;font-size:10px;color:var(--ink-dim)} .day-servings select{width:48px;min-height:30px;padding:3px 2px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:11px;text-align:center}
+  .effort-pill{display:inline-flex;align-items:center;gap:5px;margin-top:5px;padding:0 8px 0 7px;min-height:22px;border:1px solid var(--border);border-radius:999px;background:transparent;color:var(--ink-dim);font:inherit;font-size:10px;font-weight:700;letter-spacing:.02em;line-height:1;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+  .effort-pill:not(.is-set){opacity:.6;border-style:dashed}
+  .effort-pill.is-set{background:var(--accent-soft);border-color:transparent;color:var(--accent-deep)}
+  .effort-pill:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .effort-dots{display:inline-flex;gap:2px}
+  .effort-dots i{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.28}
+  .effort-dots i.on{opacity:1;background:var(--accent)}
+  .effort-pill.e-high{border-color:var(--accent)}
+  @media(max-width:560px){.effort-pill{min-height:24px;padding:0 7px 0 6px;font-size:9.5px}}
+  @media(max-width:370px){.effort-pill{padding:0 6px 0 5px;gap:4px}.effort-pill .effort-txt{font-size:9px}}
   .cal-dice:hover:not(:disabled) { background:var(--accent); color:#fff; }
 
   footer.legend { margin:24px 0 4px; display:flex; flex-wrap:wrap; gap:10px 14px; font-size:10.5px; color:var(--ink-dim); }
@@ -1676,7 +1686,7 @@ water:0::1`;
     const arr = Array.isArray(o) ? o.filter(x => typeof x === 'string' && x.trim()).slice(0, 40) : [];
     return arr.indexOf('Produce Fruits') >= 0 ? arr : DEFAULT_AISLES.slice();   // anything still on the old list moves to the new standard order
   }
-  let STATE = { meals: [], plan: {}, dayServings: {}, startDate: null, shoppingRemoved: [], shoppingExtras: [], pantryItems: [], freezerItems: [], larderItems: [], larderEnabled: false, tryRecipes: [], lockedWeek: null, shoppingPinned: [], shoppingAisles: {}, shoppingAisleOrder: DEFAULT_AISLES.slice(), prefs: { frozen: true, pantry: true }, pinnedSkips: { week: null, items: [] }, lunch: { plan: {}, dayServings: {}, startDate: null, lockedWeek: null, groupByDow: {} } };
+  let STATE = { meals: [], plan: {}, dayServings: {}, dayEffort: {}, startDate: null, shoppingRemoved: [], shoppingExtras: [], pantryItems: [], freezerItems: [], larderItems: [], larderEnabled: false, tryRecipes: [], lockedWeek: null, shoppingPinned: [], shoppingAisles: {}, shoppingAisleOrder: DEFAULT_AISLES.slice(), prefs: { frozen: true, pantry: true }, pinnedSkips: { week: null, items: [] }, lunch: { plan: {}, dayServings: {}, startDate: null, lockedWeek: null, groupByDow: {} } };
   // Households live in your Firebase Realtime Database under /households/<random key>.
   const FIREBASE_DB_URL = 'https://bored-of-dinner-default-rtdb.europe-west1.firebasedatabase.app';
   window.addEventListener('error', function (e) {
@@ -1876,6 +1886,7 @@ water:0::1`;
       meals: (Array.isArray(parsed.meals) ? parsed.meals : []).map(normalizeMeal),
       plan: parsed.plan && typeof parsed.plan === 'object' ? parsed.plan : {},
       dayServings: parsed.dayServings && typeof parsed.dayServings === 'object' ? parsed.dayServings : {},
+      dayEffort: normalizeEffort(parsed.dayEffort),
       larderItems: Array.isArray(parsed.larderItems) ? parsed.larderItems.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()) : [],
       larderEnabled: parsed.larderEnabled === true,
       startDate: parsed.startDate || todayISO(),
@@ -1986,7 +1997,7 @@ water:0::1`;
       applyParsedState(parsed);
       if (!raw && parsed && parsed.starter === true) { stampExamples(); starterWeek(); }
     } catch (e) {
-      STATE = { meals: [], plan: {}, dayServings: {}, larderItems: [], larderEnabled: false, startDate: todayISO(), shoppingRemoved: [], shoppingExtras: [], pantryItems: [], freezerItems: [], tryRecipes: [], lockedWeek: null, shoppingPinned: [], shoppingAisles: {}, shoppingAisleOrder: DEFAULT_AISLES.slice(), prefs: { frozen: true, pantry: true }, pinnedSkips: { week: null, items: [] }, lunch: newLunchBoard() };
+      STATE = { meals: [], plan: {}, dayServings: {}, dayEffort: {}, larderItems: [], larderEnabled: false, startDate: todayISO(), shoppingRemoved: [], shoppingExtras: [], pantryItems: [], freezerItems: [], tryRecipes: [], lockedWeek: null, shoppingPinned: [], shoppingAisles: {}, shoppingAisleOrder: DEFAULT_AISLES.slice(), prefs: { frozen: true, pantry: true }, pinnedSkips: { week: null, items: [] }, lunch: newLunchBoard() };
     }
   }
 
@@ -2062,7 +2073,7 @@ water:0::1`;
   const BOARDS = ['dinner', 'lunch'];
   const BOARD_LABEL = { dinner: 'Dinner', lunch: 'Lunch' };
   let CUR_BOARD = 'dinner';
-  function newLunchBoard() { return { plan: {}, dayServings: {}, startDate: todayISO(), lockedWeek: null, groupByDow: {} }; }
+  function newLunchBoard() { return { plan: {}, dayServings: {}, dayEffort: {}, startDate: todayISO(), lockedWeek: null, groupByDow: {} }; }
   function boardData(name) { name = name || CUR_BOARD; if (name === 'lunch') { if (!STATE.lunch) STATE.lunch = newLunchBoard(); return STATE.lunch; } return STATE; }
   function B() { return boardData(CUR_BOARD); }
   // Dinner and Lunch always sit on the same week. The shared week lives in STATE.startDate; Lunch keeps a copy so nothing reads a stale one.
@@ -2073,7 +2084,7 @@ water:0::1`;
   }
   function normalizeLunch(l) {
     const o = newLunchBoard(); if (!l || typeof l !== 'object') return o;
-    return { plan: l.plan && typeof l.plan === 'object' ? l.plan : {}, dayServings: l.dayServings && typeof l.dayServings === 'object' ? l.dayServings : {}, startDate: l.startDate || o.startDate, lockedWeek: normalizeLocked(l.lockedWeek), groupByDow: normalizeGroupByDow(l.groupByDow) };
+    return { plan: l.plan && typeof l.plan === 'object' ? l.plan : {}, dayServings: l.dayServings && typeof l.dayServings === 'object' ? l.dayServings : {}, dayEffort: normalizeEffort(l.dayEffort), startDate: l.startDate || o.startDate, lockedWeek: normalizeLocked(l.lockedWeek), groupByDow: normalizeGroupByDow(l.groupByDow) };
   }
   function normalizeGroupByDow(g, allowed) {
     allowed = allowed || LUNCH_CATEGORIES;
@@ -2121,6 +2132,27 @@ water:0::1`;
     let choices = pool.filter(m => m.id !== current);
     if (choices.length === 0) choices = pool;
     B().plan[iso] = choices[Math.floor(Math.random()*choices.length)].id;
+    render(); persist();
+  }
+
+  // Prep effort is a property of the DAY (a busy Tuesday stays busy), so swapping meals never moves it.
+  // Stored per board as { 'YYYY-MM-DD': 'quick' | 'moderate' | 'high' }; a missing key means "not set".
+  const EFFORT_LEVELS = [
+    { id: 'quick',    label: 'Quick',    dots: 1, hint: 'low prep, minimal hands-on time' },
+    { id: 'moderate', label: 'Moderate', dots: 2, hint: 'standard everyday prep' },
+    { id: 'high',     label: 'High',     dots: 3, hint: 'more involved, extra ingredients or steps' }
+  ];
+  function normalizeEffort(e) {
+    const out = {};
+    if (e && typeof e === 'object') Object.keys(e).forEach(k => { if (EFFORT_LEVELS.some(l => l.id === e[k])) out[k] = e[k]; });
+    return out;
+  }
+  function getEffort(iso) { const e = B().dayEffort && B().dayEffort[iso]; return EFFORT_LEVELS.find(l => l.id === e) || null; }
+  // Tap cycles Quick -> Moderate -> High -> not set.
+  function cycleEffort(iso) {
+    if (!B().dayEffort) B().dayEffort = {};
+    const cur = getEffort(iso), i = cur ? EFFORT_LEVELS.indexOf(cur) : -1;
+    if (i + 1 >= EFFORT_LEVELS.length) delete B().dayEffort[iso]; else B().dayEffort[iso] = EFFORT_LEVELS[i + 1].id;
     render(); persist();
   }
 
@@ -2547,6 +2579,19 @@ water:0::1`;
     dowEl.textContent = DOW_NAMES[d.getDay()];
     dowEl.classList.add('cal-dow-primary');
     dateWrap.appendChild(dowEl);
+    {
+      const lvl = getEffort(iso), dn = DOW_NAMES[d.getDay()];
+      const eb = document.createElement('button'); eb.type = 'button';
+      eb.className = 'effort-pill' + (lvl ? ' is-set e-' + lvl.id : '');
+      eb.setAttribute('aria-label', dn + ' prep effort: ' + (lvl ? lvl.label + ' (' + lvl.hint + ')' : 'not set') + '. Tap to change.');
+      eb.title = lvl ? lvl.label + ': ' + lvl.hint : 'Set prep effort';
+      const dots = document.createElement('span'); dots.className = 'effort-dots'; dots.setAttribute('aria-hidden', 'true');
+      for (let k = 1; k <= 3; k++) { const o = document.createElement('i'); if (lvl && k <= lvl.dots) o.className = 'on'; dots.appendChild(o); }
+      const tx = document.createElement('span'); tx.className = 'effort-txt'; tx.textContent = lvl ? lvl.label : 'Effort';
+      eb.appendChild(dots); eb.appendChild(tx);
+      eb.addEventListener('click', e => { e.stopPropagation(); cycleEffort(iso); });
+      dateWrap.appendChild(eb);
+    }
     const dot = document.createElement('span');
     dot.className = 'cal-dot';
     if (freezerItem) {
@@ -5274,7 +5319,7 @@ ${shoppingHtml}
     return true;
   }
   // Pull the account's current name from the server, so a rename made on another phone arrives within about a minute.
-  var BUILD = '2026-12-05.3';    // shown in Settings so you can tell which copy of the app a phone is running
+  var BUILD = '2026-12-17.1';    // shown in Settings so you can tell which copy of the app a phone is running
   var nameCheck = 'not run yet';
   async function refreshAccountBoardName() {
     if (document.hidden || !auth || !auth.configured || !auth.user()) return;
