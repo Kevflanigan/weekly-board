@@ -690,6 +690,24 @@
     .c2-badge{padding:0 7px;font-size:10px}
     .c2-people span{display:none}
   }
+
+  /* ---- Dice sits beside the card, not inside it ---- */
+  .day-row{display:flex;align-items:center;gap:6px;min-width:0}
+  .day-row > .cal-cell{flex:1 1 auto;min-width:0}
+  .day-row > .cal-dice{flex:0 0 34px;width:34px;height:34px;margin:0;padding:0;border-radius:11px;font-size:16px}
+  .cal-cell.v2{padding:10px 8px 10px 10px;column-gap:10px}
+  .c2-day{padding-right:8px;min-width:0}
+  .c2-people span{display:none}
+  .c2-people select{padding:2px 2px 2px 8px}
+  @media(max-width:370px){.day-row{gap:4px}.day-row > .cal-dice{flex-basis:30px;width:30px;height:32px}.cal-cell.v2{column-gap:7px;padding:9px 6px 9px 8px}}
+
+  /* tighter badges so complexity + type share one row where there is room */
+  .cal-cell.v2{column-gap:8px}
+  .c2-day{padding-right:7px}
+  .c2-badges{gap:4px;margin-top:6px}
+  .c2-badge{gap:4px;padding:0 7px;font-size:10.5px;min-height:23px}
+  .c2-people select{width:42px;padding:2px 0 2px 7px;font-size:14px}
+  .c2-ctrl{gap:4px}
 </style>
 </head>
 <body>
@@ -2575,6 +2593,9 @@ water:0::1`;
     wd.forEach((iso, i) => {
       const cell = renderCell(iso);
       cell.dataset.iso = iso;
+      const dayRow = document.createElement('div'); dayRow.className = 'day-row';
+      if (cell._dice) dayRow.appendChild(cell._dice);
+      dayRow.appendChild(cell);
       const hd = document.createElement('div'); hd.className = 'drag-handle'; hd.setAttribute('role', 'button'); hd.setAttribute('aria-label', 'Drag to swap this day with another'); hd.title = 'Drag to swap days'; hd.textContent = '\u22EE\u22EE'; cell.appendChild(hd);
       if (i < wd.length - 1) {
         const nx = wd[i + 1], nm = DOW_NAMES[dateFromISO(nx).getDay()];
@@ -2584,7 +2605,7 @@ water:0::1`;
         b.addEventListener('click', e => { e.stopPropagation(); swapDays(iso, nx); });
         cell.appendChild(b);   // sits in the gap between this day's card and the next one
       }
-      grid.appendChild(cell);
+      grid.appendChild(dayRow);
     });
     weeksContainer.appendChild(grid);
   }
@@ -2709,7 +2730,8 @@ water:0::1`;
     overflow.setAttribute('aria-label', 'More options for ' + dn);
     overflow.title = 'More options';
     overflow.addEventListener('click', e => { e.stopPropagation(); openDayPickerSheet(iso); });
-    row.appendChild(dice); row.appendChild(overflow);
+    cell._dice = dice;   // renderBoard places the dice to the left of the card, outside it
+    row.appendChild(overflow);
     ctrl.appendChild(row);
     if (!special) ctrl.appendChild(servingWrap);
     cell.appendChild(ctrl);
@@ -5353,7 +5375,7 @@ ${shoppingHtml}
     return true;
   }
   // Pull the account's current name from the server, so a rename made on another phone arrives within about a minute.
-  var BUILD = '2026-12-17.2';    // shown in Settings so you can tell which copy of the app a phone is running
+  var BUILD = '2026-12-17.3';    // shown in Settings so you can tell which copy of the app a phone is running
   var nameCheck = 'not run yet';
   async function refreshAccountBoardName() {
     if (document.hidden || !auth || !auth.configured || !auth.user()) return;
