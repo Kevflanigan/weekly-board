@@ -296,16 +296,6 @@
   .cal-dice { flex:none; width:36px; height:36px; border-radius:10px; border:none; background:var(--accent-soft); color:#57534E; font-size:17px; display:flex; align-items:center; justify-content:center; padding:0; }
   .cal-dice:disabled { opacity:.35; }
   .day-servings{display:flex;align-items:center;gap:3px;margin-left:auto;flex:none;font-size:10px;color:var(--ink-dim)} .day-servings select{width:48px;min-height:30px;padding:3px 2px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:11px;text-align:center}
-  .effort-pill{display:inline-flex;align-items:center;gap:5px;margin-top:5px;padding:0 8px 0 7px;min-height:22px;border:1px solid var(--border);border-radius:999px;background:transparent;color:var(--ink-dim);font:inherit;font-size:10px;font-weight:700;letter-spacing:.02em;line-height:1;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent}
-  .effort-pill:not(.is-set){opacity:.6;border-style:dashed}
-  .effort-pill.is-set{background:var(--accent-soft);border-color:transparent;color:var(--accent-deep)}
-  .effort-pill:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-  .effort-dots{display:inline-flex;gap:2px}
-  .effort-dots i{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.28}
-  .effort-dots i.on{opacity:1;background:var(--accent)}
-  .effort-pill.e-high{border-color:var(--accent)}
-  @media(max-width:560px){.effort-pill{min-height:24px;padding:0 7px 0 6px;font-size:9.5px}}
-  @media(max-width:370px){.effort-pill{padding:0 6px 0 5px;gap:4px}.effort-pill .effort-txt{font-size:9px}}
   .cal-dice:hover:not(:disabled) { background:var(--accent); color:#fff; }
 
   footer.legend { margin:24px 0 4px; display:flex; flex-wrap:wrap; gap:10px 14px; font-size:10.5px; color:var(--ink-dim); }
@@ -665,6 +655,41 @@
   /* shopping add row: Pin is the smaller button on the left, Add the bigger one on the right */
   .add-form #pinShoppingExtraBtn { order:3; flex:0 0 auto; }
   .add-form #addShoppingExtraBtn { order:4; flex:1 1 auto; }
+
+  /* ---- Day card v2: calm two-column card (day | meal + badges | actions) ---- */
+  .cal-cell.v2, .cal-cell.v2.uses-larder, .cal-cell.v2.is-freezer-pick{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:12px;min-height:88px;padding:12px 10px 12px 12px;border:1px solid var(--border);border-left:4px solid var(--stripe,var(--border));border-radius:16px;box-shadow:0 1px 3px var(--card-shadow);gap:0 12px}
+  .cal-cell.v2 .drag-handle, .cal-cell.v2 .swap-btn{display:none!important}
+  .c2-day{padding-right:10px;border-right:1px solid var(--border);align-self:stretch;display:flex;flex-direction:column;justify-content:center;min-width:46px}
+  .cal-cell.v2 .cal-dow-primary{font-size:21px;white-space:nowrap}
+  .c2-date{margin-top:3px;font-size:11px;color:var(--ink-dim);white-space:nowrap}
+  .cal-cell.v2 .cal-body{grid-column:auto;min-width:0;padding:0}
+  .cal-cell.v2 .cal-meal{font-size:14px;font-weight:700;line-height:1.3;overflow-wrap:anywhere;word-break:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+  .cal-cell.v2 .cal-meal.placeholder{font-weight:400}
+  .c2-badges{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;min-width:0}
+  .c2-badge{display:inline-flex;align-items:center;gap:5px;min-height:24px;padding:0 9px;border:1px solid var(--border);border-radius:999px;background:var(--bg);color:var(--ink);font:inherit;font-size:11px;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;-webkit-tap-highlight-color:transparent}
+  .c2-badge:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .c2-effort.unset{border-style:dashed;color:var(--ink-dim);font-weight:400;background:transparent}
+  .c2-effort.e-quick{background:var(--herb-soft);border-color:transparent}
+  .c2-effort.e-moderate{background:var(--butter-soft);border-color:transparent}
+  .c2-effort.e-high{background:var(--accent-soft);border-color:transparent;color:var(--accent-deep)}
+  .c2-dots{display:inline-flex;gap:2px}
+  .c2-dots i{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.25}
+  .c2-dots i.on{opacity:.9}
+  .cal-cell.v2 .cal-larder-note{margin-top:6px;font-size:10px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .c2-ctrl{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+  .c2-ctrl-row{display:flex;align-items:center;gap:2px}
+  .cal-cell.v2 .cal-dice{flex:0 0 34px;width:34px;height:34px;margin:0;border-radius:10px;font-size:16px}
+  .cal-cell.v2 .cal-overflow{flex:0 0 22px;width:22px;min-height:34px;margin:0;font-size:21px}
+  .c2-people{display:flex;align-items:center;gap:2px;margin:0;font-size:12px;color:var(--ink-dim)}
+  .c2-people select{width:46px;min-height:32px;padding:2px 2px 2px 6px;border:1px solid var(--border);border-radius:999px;background:var(--bg);color:var(--ink);font:inherit;font-size:15px;font-weight:700}
+  @media(max-width:370px){
+    .cal-cell.v2{column-gap:8px;padding:10px 8px 10px 10px}
+    .c2-day{padding-right:7px;min-width:40px}
+    .cal-cell.v2 .cal-dow-primary{font-size:18px}
+    .cal-cell.v2 .cal-meal{font-size:13px}
+    .c2-badge{padding:0 7px;font-size:10px}
+    .c2-people span{display:none}
+  }
 </style>
 </head>
 <body>
@@ -2138,8 +2163,8 @@ water:0::1`;
   // Prep effort is a property of the DAY (a busy Tuesday stays busy), so swapping meals never moves it.
   // Stored per board as { 'YYYY-MM-DD': 'quick' | 'moderate' | 'high' }; a missing key means "not set".
   const EFFORT_LEVELS = [
-    { id: 'quick',    label: 'Quick',    dots: 1, hint: 'low prep, minimal hands-on time' },
-    { id: 'moderate', label: 'Moderate', dots: 2, hint: 'standard everyday prep' },
+    { id: 'quick',    label: 'Easy',     dots: 1, hint: 'low prep, minimal hands-on time' },
+    { id: 'moderate', label: 'Medium',   dots: 2, hint: 'standard everyday prep' },
     { id: 'high',     label: 'High',     dots: 3, hint: 'more involved, extra ingredients or steps' }
   ];
   function normalizeEffort(e) {
@@ -2148,7 +2173,7 @@ water:0::1`;
     return out;
   }
   function getEffort(iso) { const e = B().dayEffort && B().dayEffort[iso]; return EFFORT_LEVELS.find(l => l.id === e) || null; }
-  // Tap cycles Quick -> Moderate -> High -> not set.
+  // Tap cycles Easy -> Medium -> High -> not set.
   function cycleEffort(iso) {
     if (!B().dayEffort) B().dayEffort = {};
     const cur = getEffort(iso), i = cur ? EFFORT_LEVELS.indexOf(cur) : -1;
@@ -2392,6 +2417,18 @@ water:0::1`;
     sheet.appendChild(h3);
     sheet.appendChild(sub);
 
+    {
+      const wd = weekDates(), ix = wd.indexOf(iso);
+      [[ix - 1, 'previous'], [ix + 1, 'next']].forEach(([j]) => {
+        if (j < 0 || j >= wd.length) return;
+        const other = wd[j];
+        const sw = document.createElement('button'); sw.className = 'move-option';
+        sw.appendChild(document.createTextNode('\u21C5 Swap meals with ' + DOW_NAMES[dateFromISO(other).getDay()]));
+        sw.addEventListener('click', () => { swapDays(iso, other); overlay.remove(); });
+        sheet.appendChild(sw);
+      });
+    }
+
     const noneOpt = document.createElement('button');
     noneOpt.className = 'move-option';
     noneOpt.appendChild(document.createTextNode('\u2014 Clear this day \u2014'));
@@ -2569,57 +2606,48 @@ water:0::1`;
 
     const larderMatches = meal ? pantryMatchNames(meal) : [];
     const cell = document.createElement('div');
-    cell.className = 'cal-cell' + (pool.length === 0 && !special && !freezerItem ? ' is-empty' : '') + (larderMatches.length > 0 ? ' uses-larder' : '') + (freezerItem ? ' is-freezer-pick' : '');
+    cell.className = 'cal-cell' + (pool.length === 0 && !special && !freezerItem ? ' is-empty' : '') + (larderMatches.length > 0 ? ' uses-larder' : '') + (freezerItem ? ' is-freezer-pick' : '') + ' v2';
 
-    const top = document.createElement('div');
-    top.className = 'cal-cell-top';
-    const dateWrap = document.createElement('div');
-    const dowEl = document.createElement('div');
-    dowEl.className = 'cal-dow';
-    dowEl.textContent = DOW_NAMES[d.getDay()];
-    dowEl.classList.add('cal-dow-primary');
-    dateWrap.appendChild(dowEl);
-    {
-      const lvl = getEffort(iso), dn = DOW_NAMES[d.getDay()];
+    cell.style.setProperty('--stripe', freezerItem ? 'var(--frost)' : special ? 'var(--accent)' : meta.color);
+    const dn = DOW_NAMES[d.getDay()], what = CUR_BOARD === 'lunch' ? 'lunch' : 'dinner';
+
+    // Left: day + date
+    const dayWrap = document.createElement('div'); dayWrap.className = 'c2-day';
+    const dowEl = document.createElement('div'); dowEl.className = 'cal-dow-primary'; dowEl.textContent = dn;
+    const dateEl = document.createElement('div'); dateEl.className = 'c2-date'; dateEl.textContent = shortDate(iso);
+    dayWrap.appendChild(dowEl); dayWrap.appendChild(dateEl);
+    cell.appendChild(dayWrap);
+
+    // Badges: complexity first, then meal type. Both are plain buttons so nothing is lost.
+    const badges = document.createElement('div'); badges.className = 'c2-badges';
+    if (!special) {
+      const lvl = getEffort(iso);
       const eb = document.createElement('button'); eb.type = 'button';
-      eb.className = 'effort-pill' + (lvl ? ' is-set e-' + lvl.id : '');
+      eb.className = 'c2-badge c2-effort' + (lvl ? ' e-' + lvl.id : ' unset');
       eb.setAttribute('aria-label', dn + ' prep effort: ' + (lvl ? lvl.label + ' (' + lvl.hint + ')' : 'not set') + '. Tap to change.');
-      eb.title = lvl ? lvl.label + ': ' + lvl.hint : 'Set prep effort';
-      const dots = document.createElement('span'); dots.className = 'effort-dots'; dots.setAttribute('aria-hidden', 'true');
+      eb.title = lvl ? lvl.label + ': ' + lvl.hint + ' (tap to change)' : 'Set prep effort';
+      const dots = document.createElement('span'); dots.className = 'c2-dots'; dots.setAttribute('aria-hidden', 'true');
       for (let k = 1; k <= 3; k++) { const o = document.createElement('i'); if (lvl && k <= lvl.dots) o.className = 'on'; dots.appendChild(o); }
-      const tx = document.createElement('span'); tx.className = 'effort-txt'; tx.textContent = lvl ? lvl.label : 'Effort';
-      eb.appendChild(dots); eb.appendChild(tx);
+      eb.appendChild(dots); eb.appendChild(document.createTextNode(lvl ? lvl.label : 'Effort'));
       eb.addEventListener('click', e => { e.stopPropagation(); cycleEffort(iso); });
-      dateWrap.appendChild(eb);
+      badges.appendChild(eb);
     }
-    const dot = document.createElement('span');
-    dot.className = 'cal-dot';
-    if (freezerItem) {
-      dot.style.background = 'var(--accent-soft)';
-      dot.textContent = '\u2744\uFE0F';
-      dot.title = 'Freezer';
-    } else if (special) {
-      dot.style.background = 'var(--accent-soft)';
-      dot.textContent = special.emoji;
-      dot.title = special.label;
-    } else {
-      dot.style.background = meta.soft;
-      dot.textContent = meta.emoji;
-      dot.title = meta.label;
-    }
-    {
-      const what = CUR_BOARD === 'lunch' ? 'lunch' : 'dinner';
-      dot.style.cursor = 'pointer'; dot.setAttribute('role', 'button'); dot.setAttribute('aria-label', 'Change ' + what + ' type for ' + DOW_NAMES[d.getDay()]);
-      dot.title = 'Change ' + DOW_NAMES[d.getDay()] + ' ' + what + ' type';
-      dot.addEventListener('click', e => { e.stopPropagation(); openGroupSheet(iso); });
-    }
-    top.appendChild(dateWrap); top.appendChild(dot);
+    const tb = document.createElement('button'); tb.type = 'button'; tb.className = 'c2-badge c2-type';
+    const tIcon = freezerItem ? '\u2744\uFE0F' : special ? special.emoji : meta.emoji;
+    const tLabel = freezerItem ? 'Freezer' : special ? special.label : meta.label;
+    tb.textContent = tIcon + ' ' + tLabel;
+    tb.setAttribute('aria-label', 'Change ' + what + ' type for ' + dn + ' (now ' + tLabel + ')');
+    tb.title = 'Change ' + dn + ' ' + what + ' type';
+    tb.addEventListener('click', e => { e.stopPropagation(); openGroupSheet(iso); });
+    badges.appendChild(tb);
+
+    // Right: portions (hidden for takeaway / dining out, as before)
     const servingWrap = document.createElement('label');
-    servingWrap.className = 'day-servings';
+    servingWrap.className = 'c2-people';
     servingWrap.title = CUR_BOARD === 'lunch' ? 'People eating this lunch' : 'People eating this dinner';
-    const peopleIcon = document.createElement('span'); peopleIcon.textContent = '♟'; peopleIcon.setAttribute('aria-hidden', 'true');
+    const peopleIcon = document.createElement('span'); peopleIcon.textContent = '\u265F'; peopleIcon.setAttribute('aria-hidden', 'true');
     const servingSelect = document.createElement('select');
-    servingSelect.setAttribute('aria-label', 'Number of people for ' + DOW_NAMES[d.getDay()]);
+    servingSelect.setAttribute('aria-label', 'Number of people for ' + dn);
     [1,2,3,4,5,6,8].forEach(n => { const opt = document.createElement('option'); opt.value = String(n); opt.textContent = String(n); servingSelect.appendChild(opt); });
     servingSelect.value = String((B().dayServings && B().dayServings[iso]) || 2);
     servingSelect.addEventListener('click', e => e.stopPropagation());
@@ -2630,8 +2658,7 @@ water:0::1`;
       render(); persist();
       if (shoppingView.style.display !== 'none') renderShoppingView();
     });
-    servingWrap.appendChild(peopleIcon); servingWrap.appendChild(servingSelect); if (!special) top.appendChild(servingWrap);
-    cell.appendChild(top);
+    servingWrap.appendChild(peopleIcon); servingWrap.appendChild(servingSelect);
 
     const mealEl = document.createElement('div');
     if (freezerItem) { mealEl.className = 'cal-meal'; mealEl.textContent = freezerItem.name; }
@@ -2655,30 +2682,37 @@ water:0::1`;
     const body = document.createElement('div');
     body.className = 'cal-body';
     body.appendChild(mealEl);
+    body.appendChild(badges);
     if (larderMatches.length > 0) {
       const note = document.createElement('div');
       note.className = 'cal-larder-note';
       note.textContent = '\u{1F955} Uses: ' + larderMatches.join(', ');
+      note.title = note.textContent;
       body.appendChild(note);
     }
     cell.appendChild(body);
 
     attachLongPress(cell, () => openDayPickerSheet(iso));
 
+    const ctrl = document.createElement('div'); ctrl.className = 'c2-ctrl';
+    const row = document.createElement('div'); row.className = 'c2-ctrl-row';
     const dice = document.createElement('button');
     dice.className = 'cal-dice';
     dice.type = 'button';
     dice.title = 'Reroll this day';
+    dice.setAttribute('aria-label', 'Reroll ' + dn);
     dice.textContent = '\u{1F3B2}';
     dice.disabled = pool.length === 0;
     dice.addEventListener('click', (e) => { e.stopPropagation(); rerollDay(iso); });
-    cell.appendChild(dice);
     const overflow = document.createElement('button');
-    overflow.type = 'button'; overflow.className = 'cal-overflow'; overflow.textContent = '⋮';
-    overflow.setAttribute('aria-label', 'More options for ' + DOW_NAMES[d.getDay()]);
+    overflow.type = 'button'; overflow.className = 'cal-overflow'; overflow.textContent = '\u22EE';
+    overflow.setAttribute('aria-label', 'More options for ' + dn);
     overflow.title = 'More options';
     overflow.addEventListener('click', e => { e.stopPropagation(); openDayPickerSheet(iso); });
-    cell.appendChild(overflow);
+    row.appendChild(dice); row.appendChild(overflow);
+    ctrl.appendChild(row);
+    if (!special) ctrl.appendChild(servingWrap);
+    cell.appendChild(ctrl);
 
     return cell;
   }
@@ -5319,7 +5353,7 @@ ${shoppingHtml}
     return true;
   }
   // Pull the account's current name from the server, so a rename made on another phone arrives within about a minute.
-  var BUILD = '2026-12-17.1';    // shown in Settings so you can tell which copy of the app a phone is running
+  var BUILD = '2026-12-17.2';    // shown in Settings so you can tell which copy of the app a phone is running
   var nameCheck = 'not run yet';
   async function refreshAccountBoardName() {
     if (document.hidden || !auth || !auth.configured || !auth.user()) return;
