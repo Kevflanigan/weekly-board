@@ -167,10 +167,6 @@
   .legal-links { text-align:center; font-size:12px; margin:4px 0 14px; color:var(--ink-dim); }
   .legal-links a { color:var(--ink-dim); font-weight:700; text-decoration:underline; padding:8px 4px; display:inline-block; }
   .sp-mic { width:100%; margin:8px 0 4px; padding:14px; font-size:16px; }
-  .sp-kbprompt { position:fixed; left:8px; right:8px; bottom:0; z-index:9999; background:var(--accent); color:#fff; border-radius:14px 14px 0 0; padding:10px 40px 10px 14px; box-shadow:0 -4px 16px rgba(0,0,0,.18); font-size:13px; line-height:1.4; }
-  .sp-kbprompt-main { font-weight:700; font-size:15px; }
-  .sp-kbprompt-tip { margin-top:2px; opacity:.95; }
-  .sp-kbprompt-x { position:absolute; top:4px; right:6px; width:36px; height:36px; border:0; background:transparent; color:#fff; font-size:22px; line-height:1; cursor:pointer; }
   .sp-guide { background:var(--accent-soft); border:1px solid var(--border); border-radius:12px; padding:10px 12px; margin:6px 0 8px; font-size:13px; line-height:1.5; }
   .sp-guide-main { font-weight:700; }
   .sp-guide-tip { margin-top:4px; color:var(--ink-dim); }
@@ -4769,24 +4765,6 @@ ${shoppingHtml}
 
   function spEl(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   // The shared "speak or paste, then Clean up" panel. o.build(text) returns { node, count(), commit() }.
-  let kbPrompt = null;
-  function keyboardPrompt(show, main, tip) {
-    if (!show) { if (kbPrompt) kbPrompt.style.display = 'none'; return; }
-    if (!kbPrompt) {
-      kbPrompt = spEl('div', 'sp-kbprompt'); kbPrompt.setAttribute('role', 'status');
-      kbPrompt.appendChild(spEl('div', 'sp-kbprompt-main')); kbPrompt.appendChild(spEl('div', 'sp-kbprompt-tip'));
-      const x = spEl('button', 'sp-kbprompt-x', '\u00D7'); x.type = 'button'; x.setAttribute('aria-label', 'Hide this tip');
-      x.addEventListener('click', () => { kbPrompt.style.display = 'none'; }); kbPrompt.appendChild(x);
-      document.body.appendChild(kbPrompt);
-      kbPrompt._place = () => {   // sit directly above the keyboard (the visual viewport shrinks when the keyboard opens)
-        const vv = window.visualViewport;
-        kbPrompt.style.bottom = (vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0) + 'px';
-      };
-      if (window.visualViewport) { window.visualViewport.addEventListener('resize', kbPrompt._place); window.visualViewport.addEventListener('scroll', kbPrompt._place); }
-    }
-    kbPrompt.children[0].textContent = main; kbPrompt.children[1].textContent = tip || '';
-    kbPrompt.style.display = ''; kbPrompt._place();
-  }
   function onPhone() { const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || ''; return /iPhone|iPad|iPod|Android/i.test(ua); }
   function dictationTip() {
     const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
@@ -4809,10 +4787,8 @@ ${shoppingHtml}
       g2.textContent = ta.value.trim() ? '' : dictationTip() + ' If you cannot find one, you can type or paste instead.';
       guide.style.display = '';
     };
-    speak.addEventListener('click', () => { d.open = true; ta.focus(); showGuide(); showPointer(); try { ta.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { /* older browsers */ } });
-    const showPointer = () => { if (ta.value.trim()) { keyboardPrompt(false); return; } keyboardPrompt(true, onPhone() ? '\uD83D\uDC47  Tap the \uD83C\uDFA4 on your keyboard, then speak' : dictationTip(), o.speakTip); };
-    ta.addEventListener('focus', () => { showGuide(); showPointer(); }); ta.addEventListener('input', () => { showGuide(); showPointer(); });
-    ta.addEventListener('blur', () => keyboardPrompt(false));
+    speak.addEventListener('click', () => { d.open = true; ta.focus(); showGuide(); try { ta.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { /* older browsers */ } });
+    ta.addEventListener('focus', () => { showGuide(); }); ta.addEventListener('input', () => { showGuide(); });
     d.appendChild(speak); d.appendChild(guide); d.appendChild(ta);
     const preview = spEl('div', 'sp-preview'); d.appendChild(preview);
     const actions = spEl('div', 'bulk-actions'), msg = spEl('span', 'bulk-help'); msg.style.margin = '0';
@@ -4830,7 +4806,7 @@ ${shoppingHtml}
     actions.appendChild(msg); d.appendChild(actions);
     const closePreview = () => { preview.innerHTML = ''; clean.style.display = ''; };
     clean.addEventListener('click', () => {
-      keyboardPrompt(false); msg.textContent = '';
+      msg.textContent = '';
       const b = ta.value.trim() ? o.build(ta.value) : null;
       if (!b || !b.count()) { msg.textContent = o.empty; return; }
       preview.innerHTML = ''; preview.appendChild(b.node);
@@ -4850,7 +4826,6 @@ ${shoppingHtml}
       summary: 'Speak or paste your ingredients',
       hint: 'Say your ingredients out loud, saying \u201Ccomma\u201D between each one. Then tap Clean up to split them into quantities and ingredients. You can check and change each one before adding.',
       placeholder: 'e.g. 500 grams chicken thighs, 1 onion, 2 cloves of garlic, 2 tablespoons olive oil',
-      speakTip: 'Say \u201Ccomma\u201D between each ingredient.',
       one: 'ingredient', many: 'ingredients', empty: 'Say or paste some ingredients first.', nothingNew: 'Nothing new to add (they are already on the list).', allowFile: true,
       build: text => {
         const node = spEl('div', 'sp-list');
@@ -4881,7 +4856,6 @@ ${shoppingHtml}
       summary: 'Speak or paste your method',
       hint: 'Say your method out loud. Say \u201Cnext step\u201D between steps if you like. Long stretches are split at words like \u201Cthen\u201D and at cooking actions such as add, stir or simmer. Then tap Clean up to split it into steps. You can check and change each one before adding.',
       placeholder: 'e.g. Heat the oven to 200 degrees. Roast the chicken for 40 minutes. Rest for 10 minutes, then slice.',
-      speakTip: 'Say \u201Cnext step\u201D between steps if you like.',
       one: 'step', many: 'steps', empty: 'Say or paste your method first.', nothingNew: 'No steps to add.',
       build: text => {
         const node = spEl('div', 'sp-list');
@@ -5570,7 +5544,7 @@ ${shoppingHtml}
     return true;
   }
   // Pull the account's current name from the server, so a rename made on another phone arrives within about a minute.
-  var BUILD = '2026-12-18.9';    // shown in Settings so you can tell which copy of the app a phone is running
+  var BUILD = '2026-12-18.10';    // shown in Settings so you can tell which copy of the app a phone is running
   var nameCheck = 'not run yet';
   async function refreshAccountBoardName() {
     if (document.hidden || !auth || !auth.configured || !auth.user()) return;
