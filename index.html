@@ -692,15 +692,11 @@
   /* ---- Dice sits beside the card, not inside it ---- */
   .day-row{display:flex;align-items:center;gap:6px;min-width:0}
   .day-row > .cal-cell{flex:1 1 auto;min-width:0}
-  .day-row > .cal-dice{flex:0 0 32px;width:32px;height:32px;margin:0;padding:0;border-radius:10px;font-size:15px;background:transparent;border:1px solid var(--border);box-shadow:none}
-  .day-row > .cal-dice{filter:grayscale(1) opacity(.55)}
-  .day-row > .cal-dice:hover:not(:disabled),.day-row > .cal-dice:active:not(:disabled){filter:none;background:var(--accent-soft)}
-  .day-row > .cal-dice:disabled{filter:grayscale(1) opacity(.3)}
   .cal-cell.v2{padding:10px 8px 10px 10px;column-gap:10px}
   .c2-day{padding-right:8px;min-width:0}
   .c2-people span{display:none}
   .c2-people select{padding:2px 2px 2px 8px}
-  @media(max-width:370px){.day-row{gap:4px}.day-row > .cal-dice{flex-basis:30px;width:30px;height:30px}.cal-cell.v2{column-gap:7px;padding:9px 6px 9px 8px}}
+  @media(max-width:370px){.cal-cell.v2{column-gap:7px;padding:9px 6px 9px 8px}}
 
   /* tighter badges so complexity + type share one row where there is room */
   .cal-cell.v2{column-gap:8px}
@@ -759,8 +755,13 @@
   .eff-chip[aria-pressed="true"]{background:var(--accent);border-left-color:transparent;color:#fff}
   .dt-row .eff-row{gap:0}
   .dt-row .eff-chip{min-height:40px}
-  #bottomNav .nav-ico svg{display:block;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-  #bottomNav button[aria-current="page"]{color:var(--accent)}
+
+  /* people count + dice share one slightly wider right-hand column; the card now spans the full width */
+  .c2-ctrl{gap:6px}
+  .c2-people select{width:54px}
+  .cal-cell.v2 .c2-ctrl .cal-dice{flex:none;width:54px;height:32px;margin:0;padding:0;border-radius:999px;border:1px solid var(--border);background:transparent;box-shadow:none;font-size:15px;filter:grayscale(1) opacity(.55)}
+  .cal-cell.v2 .c2-ctrl .cal-dice:hover:not(:disabled),.cal-cell.v2 .c2-ctrl .cal-dice:active:not(:disabled){filter:none;background:var(--accent-soft)}
+  .cal-cell.v2 .c2-ctrl .cal-dice:disabled{filter:grayscale(1) opacity(.3)}
 </style>
 </head>
 <body>
@@ -775,11 +776,11 @@
   </svg></div></div>
 
 <nav id="bottomNav" aria-label="Main">
-  <button type="button" data-nav="lunch" aria-label="Lunch Planner" title="Lunch Planner"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10c0-3.2 3.6-5 8-5s8 1.8 8 5z"/><path d="M3 13.2h18"/><path d="M4.2 16.2h15.6"/><path d="M5 19.2c0 .5.4.8.8.8h12.4c.4 0 .8-.3.8-.8v-1H5z"/></svg></span><span>Lunch</span></button>
-  <button type="button" data-nav="planner" aria-label="Dinner Planner" title="Dinner Planner"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.6"/><path d="M4.2 3.8v6.2a1.6 1.6 0 0 0 3.2 0V3.8M5.8 3.8V20"/><path d="M19.8 20V3.8c-1.9 1.3-2.8 3.6-2.8 6.7h2.8"/></svg></span><span>Dinner</span></button>
-  <button type="button" data-nav="recipes"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.6C10.4 5.3 8 4.8 4 5v13c4-.2 6.4.3 8 1.6 1.6-1.3 4-1.8 8-1.6V5c-4-.2-6.4.3-8 1.6z"/><path d="M12 6.6v13"/></svg></span><span>Recipes</span></button>
-  <button type="button" data-nav="shopping"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.6 10h16.8l-1.7 8.2a2 2 0 0 1-2 1.6H7.3a2 2 0 0 1-2-1.6z"/><path d="M8 10l3.2-5.4M16 10l-3.2-5.4"/></svg></span><span>Shopping</span></button>
-  <button type="button" data-nav="profile" aria-label="Profile" title="Profile"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.6 20c.8-3.6 3.7-5.5 7.4-5.5s6.6 1.9 7.4 5.5"/></svg></span><span>Profile</span></button>
+  <button type="button" data-nav="lunch" aria-label="Lunch Planner" title="Lunch Planner"><span class="nav-ico" aria-hidden="true">🥪</span><span>Lunch</span></button>
+  <button type="button" data-nav="planner" aria-label="Dinner Planner" title="Dinner Planner"><span class="nav-ico" aria-hidden="true">🍽️</span><span>Dinner</span></button>
+  <button type="button" data-nav="recipes"><span class="nav-ico" aria-hidden="true">📖</span><span>Recipes</span></button>
+  <button type="button" data-nav="shopping"><span class="nav-ico" aria-hidden="true">🧺</span><span>Shopping</span></button>
+  <button type="button" data-nav="profile" aria-label="Profile" title="Profile"><span class="nav-ico" aria-hidden="true">👤</span><span>Profile</span></button>
 </nav>
 <div id="householdSetup" role="dialog" aria-label="Welcome to Bored of Dinner">
   <div class="setup-inner">
@@ -2774,7 +2775,6 @@ water:0::1`;
       const cell = renderCell(iso);
       cell.dataset.iso = iso;
       const dayRow = document.createElement('div'); dayRow.className = 'day-row';
-      if (cell._dice) dayRow.appendChild(cell._dice);
       dayRow.appendChild(cell);
       const hd = document.createElement('div'); hd.className = 'drag-handle'; hd.setAttribute('role', 'button'); hd.setAttribute('aria-label', 'Drag to swap this day with another'); hd.title = 'Drag to swap days'; hd.textContent = '\u22EE\u22EE'; cell.appendChild(hd);
       if (i < wd.length - 1) {
@@ -2902,9 +2902,9 @@ water:0::1`;
     dice.textContent = '\u{1F3B2}';
     dice.disabled = pool.length === 0;
     dice.addEventListener('click', (e) => { e.stopPropagation(); rerollDay(iso); });
-    cell._dice = dice;   // renderBoard places the dice to the left of the card, outside it
     if (!special) ctrl.appendChild(servingWrap);
-    if (ctrl.childNodes.length) cell.appendChild(ctrl);
+    ctrl.appendChild(dice);
+    cell.appendChild(ctrl);
 
     return cell;
   }
@@ -5547,7 +5547,7 @@ ${shoppingHtml}
     return true;
   }
   // Pull the account's current name from the server, so a rename made on another phone arrives within about a minute.
-  var BUILD = '2026-12-18.5';    // shown in Settings so you can tell which copy of the app a phone is running
+  var BUILD = '2026-12-18.7';    // shown in Settings so you can tell which copy of the app a phone is running
   var nameCheck = 'not run yet';
   async function refreshAccountBoardName() {
     if (document.hidden || !auth || !auth.configured || !auth.user()) return;
