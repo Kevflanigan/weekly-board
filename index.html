@@ -721,6 +721,20 @@
   /* people count on top, horizontal ... menu below, centred on the same line */
   .c2-ctrl{align-items:center}
   .cal-cell.v2{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+
+  /* ---- Dinner time button + sheet ---- */
+  #boardView .header-actions{flex-wrap:nowrap}
+  #shuffleAllTop{flex:1 1 auto;min-width:0;padding:0 12px;white-space:nowrap}
+  #dinnerTimeBtn{flex:0 0 auto;min-height:46px;padding:0 12px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;border-radius:999px}
+  .dt-count{min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--accent-soft);color:var(--accent-deep);font-size:11px;font-weight:700;display:inline-grid;place-items:center}
+  .dt-row{display:flex;align-items:center;gap:10px;margin:7px 0}
+  .dt-day{flex:0 0 52px;font-size:13px;font-weight:700;line-height:1.15}
+  .dt-day small{display:block;font-size:10px;font-weight:400;color:var(--ink-dim)}
+  .dt-row .eff-row{flex:1;margin:0;gap:4px}
+  .dt-row .eff-chip{min-height:36px;padding:0 2px;font-size:11.5px}
+  .dt-note{margin:12px 0;font-size:11px;line-height:1.5;color:var(--ink-dim)}
+  .move-overlay.dt-overlay{z-index:90}
+  .dt-overlay .move-sheet{padding-bottom:calc(22px + env(safe-area-inset-bottom,0px))}
 </style>
 </head>
 <body>
@@ -773,6 +787,7 @@
     <div class="board-title-row" id="boardTitleRow"></div>
     <div class="header-actions">
       <button class="btn primary" id="shuffleAllTop">🎲 Shuffle dinners</button>
+      <button class="btn ghost" id="dinnerTimeBtn" type="button" aria-haspopup="dialog">⏱ Dinner time</button>
     </div>
     <div hidden aria-hidden="true">
       <button class="btn ghost" id="ingredientsToggle">Ingredients →</button>
@@ -2226,7 +2241,7 @@ water:0::1`;
   function setDayEffort(iso, id) {
     if (!B().dayEffort) B().dayEffort = {};
     if (EFFORT_RANK[id]) B().dayEffort[iso] = id; else delete B().dayEffort[iso];
-    render(); persist();
+    render(); persist(); syncDinnerTimeBtn();
   }
 
   // ---- Meal complexity ----
@@ -2258,12 +2273,58 @@ water:0::1`;
     const day = B().dayEffort && B().dayEffort[iso]; if (!day) return true;
     return EFFORT_RANK[mealEffortId(meal)] <= EFFORT_RANK[day];
   }
-  // Prefer meals that fit the day; if nothing fits, fall back to the easiest ones rather than leave it blank.
+  // Best match for the day: the day's own level first, then the nearest easier level, then the nearest harder
+  // one (the card flags that last case). A day with no setting accepts anything.
   function bestForDay(meals, iso) {
-    const fit = meals.filter(m => mealFitsDay(m, iso));
-    if (fit.length) return fit;
-    const lo = Math.min.apply(null, meals.map(m => EFFORT_RANK[mealEffortId(m)]));
-    return meals.filter(m => EFFORT_RANK[mealEffortId(m)] === lo);
+    const day = B().dayEffort && B().dayEffort[iso]; if (!day || !meals.length) return meals;
+    const t = EFFORT_RANK[day], at = r => meals.filter(m => EFFORT_RANK[mealEffortId(m)] === r);
+    for (const r of [t, t - 1, t - 2, t + 1, t + 2]) { const hit = r >= 1 && r <= 3 ? at(r) : []; if (hit.length) return hit; }
+    return meals;
+  }
+
+  function syncDinnerTimeBtn() {
+    const b = document.getElementById('dinnerTimeBtn'); if (!b) return;
+    const what = CUR_BOARD === 'lunch' ? 'Lunch' : 'Dinner', set = weekDates().filter(iso => getEffort(iso));
+    b.textContent = '\u23F1 ' + what + ' time';
+    if (set.length) { const c = document.createElement('span'); c.className = 'dt-count'; c.textContent = String(set.length); b.appendChild(c); }
+    b.title = set.length ? set.map(iso => DOW_NAMES[dateFromISO(iso).getDay()] + ' ' + getEffort(iso).label).join(' \u00B7 ') : 'Set how much time you have each day';
+    b.setAttribute('aria-label', what + ' time' + (set.length ? ', ' + set.length + ' days set' : ''));
+  }
+
+  // One row per day: Any / Easy / Medium / High. Feeds Shuffle and each day's re-roll.
+  function openDinnerTimeSheet() {
+    const what = CUR_BOARD === 'lunch' ? 'Lunch' : 'Dinner';
+    const overlay = document.createElement('div'); overlay.className = 'move-overlay dt-overlay';
+    overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+    const sheet = document.createElement('div'); sheet.className = 'move-sheet';
+    const h3 = document.createElement('h3'); h3.textContent = '\u23F1 ' + what + ' time';
+    const sub = document.createElement('div'); sub.className = 'move-sub'; sub.textContent = 'How much time do you have each day? Shuffle and re-roll pick meals to match.';
+    sheet.appendChild(h3); sheet.appendChild(sub);
+    const opts = [[null, 'Any']].concat(EFFORT_LEVELS.map(l => [l.id, l.label]));
+    weekDates().forEach(iso => {
+      const d = dateFromISO(iso);
+      const row = document.createElement('div'); row.className = 'dt-row';
+      const day = document.createElement('div'); day.className = 'dt-day'; day.textContent = DOW_NAMES[d.getDay()];
+      const dt = document.createElement('small'); dt.textContent = shortDate(iso); day.appendChild(dt);
+      const chips = document.createElement('div'); chips.className = 'eff-row';
+      const sync = () => { const cur = (B().dayEffort && B().dayEffort[iso]) || null; chips.querySelectorAll('button').forEach((bt, i) => bt.setAttribute('aria-pressed', String(opts[i][0] === cur))); };
+      opts.forEach(([id, text]) => {
+        const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'eff-chip'; bt.textContent = text;
+        bt.setAttribute('aria-label', DOW_NAMES[d.getDay()] + ': ' + text);
+        bt.addEventListener('click', () => { setDayEffort(iso, id); sync(); });
+        chips.appendChild(bt);
+      });
+      sync(); row.appendChild(day); row.appendChild(chips); sheet.appendChild(row);
+    });
+    const note = document.createElement('div'); note.className = 'dt-note';
+    note.textContent = 'Easy: quick and simple. Medium: some time. High: happy to cook something involved. Frozen meals always count as Easy. If nothing matches, the closest meal is used and marked.';
+    sheet.appendChild(note);
+    const go = document.createElement('button'); go.type = 'button'; go.className = 'btn primary'; go.style.cssText = 'width:100%;min-height:46px';
+    go.textContent = '\uD83C\uDFB2 Shuffle ' + what.toLowerCase() + 's now'; go.addEventListener('click', () => { overlay.remove(); shuffleAll(); });
+    const done = document.createElement('button'); done.type = 'button'; done.className = 'move-cancel'; done.textContent = 'Done';
+    done.addEventListener('click', () => overlay.remove());
+    sheet.appendChild(go); sheet.appendChild(done);
+    overlay.appendChild(sheet); document.body.appendChild(overlay);
   }
 
   // Exchanges only the two day assignments (meal ids, "freezer:" picks, takeaway/dining out, or empty). No recipe is touched.
@@ -2727,11 +2788,12 @@ water:0::1`;
 
     // Badges: complexity first, then meal type. Both are plain buttons so nothing is lost.
     const badges = document.createElement('div'); badges.className = 'c2-badges';
-    if (meal) {
-      const lvl = effortLevel(mealEffortId(meal)), over = !mealFitsDay(meal, iso);
+    const effSrc = meal || (freezerItem ? { id: mealId } : null);   // frozen meals always count as Easy
+    if (effSrc) {
+      const lvl = effortLevel(mealEffortId(effSrc)), over = !mealFitsDay(effSrc, iso);
       const eb = document.createElement('span');
       eb.className = 'c2-badge c2-effort e-' + lvl.id + (over ? ' over' : '');
-      eb.title = 'Complexity: ' + lvl.label + (meal.effort ? '' : ' (estimated)') + (over ? ' \u2013 more than this day has time for' : '');
+      eb.title = 'Complexity: ' + lvl.label + (freezerItem ? ' (frozen meals are always Easy)' : effSrc.effort ? '' : ' (estimated)') + (over ? ' \u2013 more than this day has time for' : '');
       const dots = document.createElement('span'); dots.className = 'c2-dots'; dots.setAttribute('aria-hidden', 'true');
       for (let k = 1; k <= 3; k++) { const o = document.createElement('i'); if (k <= lvl.dots) o.className = 'on'; dots.appendChild(o); }
       eb.appendChild(dots); eb.appendChild(document.createTextNode(lvl.label));
@@ -4101,6 +4163,7 @@ ${shoppingHtml}
     renderWeekLabel();
     document.getElementById('lockBothLbl').textContent = CUR_BOARD === 'lunch' ? 'Also lock dinners' : 'Also lock lunches';
     document.getElementById('shuffleAllTop').textContent = CUR_BOARD === 'lunch' ? '\uD83C\uDFB2 Shuffle lunches' : '\uD83C\uDFB2 Shuffle dinners';
+    syncDinnerTimeBtn();
     if (weekLockedView.style.display !== 'none') renderWeekLockedView();
     if (recipeCardView.style.display !== 'none') renderRecipeCard();
     updateExampleBox();
@@ -4175,6 +4238,7 @@ ${shoppingHtml}
   tryNameInput.addEventListener('keydown', e => { if (e.key === 'Enter') { addTryRecipe(tryNameInput.value, tryLinkInput.value); tryNameInput.value = ''; tryLinkInput.value = ''; } });
   mealNameInput.addEventListener('keydown', e => { if (e.key === 'Enter') addMeal(); });
   document.getElementById('shuffleAllTop').addEventListener('click', shuffleAll);
+  document.getElementById('dinnerTimeBtn').addEventListener('click', openDinnerTimeSheet);
   emailWeekBtn.addEventListener('click', prepareEmailWeek);
   emailWeekInput.addEventListener('keydown', e => { if (e.key === 'Enter') prepareEmailWeek(); });
 
@@ -5451,7 +5515,7 @@ ${shoppingHtml}
     return true;
   }
   // Pull the account's current name from the server, so a rename made on another phone arrives within about a minute.
-  var BUILD = '2026-12-18.3';    // shown in Settings so you can tell which copy of the app a phone is running
+  var BUILD = '2026-12-18.4';    // shown in Settings so you can tell which copy of the app a phone is running
   var nameCheck = 'not run yet';
   async function refreshAccountBoardName() {
     if (document.hidden || !auth || !auth.configured || !auth.user()) return;
