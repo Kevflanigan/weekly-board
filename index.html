@@ -735,6 +735,32 @@
   .dt-note{margin:12px 0;font-size:11px;line-height:1.5;color:var(--ink-dim)}
   .move-overlay.dt-overlay{z-index:90}
   .dt-overlay .move-sheet{padding-bottom:calc(22px + env(safe-area-inset-bottom,0px))}
+
+  /* ---- from the mockups: coloured-dot complexity, solid count, segmented sheet, line-icon nav ---- */
+  .c2-dots{display:none}
+  .c2-dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--herb)}
+  .c2-effort.e-quick{background:var(--herb-soft)}
+  .c2-effort.e-moderate{background:var(--butter-soft)}
+  .c2-effort.e-moderate .c2-dot{background:var(--butter)}
+  .c2-effort.e-high{background:var(--tomato-soft);color:var(--accent-deep)}
+  .c2-effort.e-high .c2-dot{background:var(--tomato)}
+  #dinnerTimeBtn{border:1px solid rgba(224,86,56,.22);background:var(--accent-soft);color:var(--accent-deep)}
+  .dt-count{min-width:22px;height:22px;background:var(--accent);color:#fff;font-size:12px}
+  .dt-grab{width:40px;height:4px;margin:-6px auto 14px;border-radius:2px;background:var(--border)}
+  .dt-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .dt-overlay .move-sheet h3{margin:0;font-size:24px;font-style:normal;font-weight:700}
+  .dt-close{flex:0 0 40px;width:40px;height:40px;border:0;background:transparent;color:var(--ink-dim);font-size:20px;cursor:pointer}
+  .dt-overlay .move-sub{margin:6px 0 16px;font-size:13px;line-height:1.45}
+  .dt-day{flex:0 0 58px;font-size:16px}
+  .dt-day small{font-size:11px}
+  .eff-row{gap:0;border:1px solid var(--border);border-radius:999px;overflow:hidden;background:var(--bg)}
+  .eff-chip{border:0;border-left:1px solid var(--border);border-radius:0;background:transparent}
+  .eff-chip:first-child{border-left:0}
+  .eff-chip[aria-pressed="true"]{background:var(--accent);border-left-color:transparent;color:#fff}
+  .dt-row .eff-row{gap:0}
+  .dt-row .eff-chip{min-height:40px}
+  #bottomNav .nav-ico svg{display:block;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  #bottomNav button[aria-current="page"]{color:var(--accent)}
 </style>
 </head>
 <body>
@@ -749,10 +775,11 @@
   </svg></div></div>
 
 <nav id="bottomNav" aria-label="Main">
-  <button type="button" data-nav="lunch" aria-label="Lunch Planner" title="Lunch Planner"><span class="nav-ico" aria-hidden="true">🥪</span><span>Lunch</span></button>
-  <button type="button" data-nav="planner" aria-label="Dinner Planner" title="Dinner Planner"><span class="nav-ico" aria-hidden="true">🍽️</span><span>Dinner</span></button>
-  <button type="button" data-nav="recipes"><span class="nav-ico" aria-hidden="true">📖</span><span>Recipes</span></button>
-  <button type="button" data-nav="shopping"><span class="nav-ico" aria-hidden="true">🧺</span><span>Shopping</span></button>
+  <button type="button" data-nav="lunch" aria-label="Lunch Planner" title="Lunch Planner"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10c0-3.2 3.6-5 8-5s8 1.8 8 5z"/><path d="M3 13.2h18"/><path d="M4.2 16.2h15.6"/><path d="M5 19.2c0 .5.4.8.8.8h12.4c.4 0 .8-.3.8-.8v-1H5z"/></svg></span><span>Lunch</span></button>
+  <button type="button" data-nav="planner" aria-label="Dinner Planner" title="Dinner Planner"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.6"/><path d="M4.2 3.8v6.2a1.6 1.6 0 0 0 3.2 0V3.8M5.8 3.8V20"/><path d="M19.8 20V3.8c-1.9 1.3-2.8 3.6-2.8 6.7h2.8"/></svg></span><span>Dinner</span></button>
+  <button type="button" data-nav="recipes"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.6C10.4 5.3 8 4.8 4 5v13c4-.2 6.4.3 8 1.6 1.6-1.3 4-1.8 8-1.6V5c-4-.2-6.4.3-8 1.6z"/><path d="M12 6.6v13"/></svg></span><span>Recipes</span></button>
+  <button type="button" data-nav="shopping"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.6 10h16.8l-1.7 8.2a2 2 0 0 1-2 1.6H7.3a2 2 0 0 1-2-1.6z"/><path d="M8 10l3.2-5.4M16 10l-3.2-5.4"/></svg></span><span>Shopping</span></button>
+  <button type="button" data-nav="profile" aria-label="Profile" title="Profile"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.6 20c.8-3.6 3.7-5.5 7.4-5.5s6.6 1.9 7.4 5.5"/></svg></span><span>Profile</span></button>
 </nav>
 <div id="householdSetup" role="dialog" aria-label="Welcome to Bored of Dinner">
   <div class="setup-inner">
@@ -2285,7 +2312,8 @@ water:0::1`;
   function syncDinnerTimeBtn() {
     const b = document.getElementById('dinnerTimeBtn'); if (!b) return;
     const what = CUR_BOARD === 'lunch' ? 'Lunch' : 'Dinner', set = weekDates().filter(iso => getEffort(iso));
-    b.textContent = '\u23F1 ' + what + ' time';
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 3h5M12 3v3"/></svg>';
+    b.appendChild(document.createTextNode(what + ' time'));
     if (set.length) { const c = document.createElement('span'); c.className = 'dt-count'; c.textContent = String(set.length); b.appendChild(c); }
     b.title = set.length ? set.map(iso => DOW_NAMES[dateFromISO(iso).getDay()] + ' ' + getEffort(iso).label).join(' \u00B7 ') : 'Set how much time you have each day';
     b.setAttribute('aria-label', what + ' time' + (set.length ? ', ' + set.length + ' days set' : ''));
@@ -2297,9 +2325,14 @@ water:0::1`;
     const overlay = document.createElement('div'); overlay.className = 'move-overlay dt-overlay';
     overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
     const sheet = document.createElement('div'); sheet.className = 'move-sheet';
+    const grab = document.createElement('div'); grab.className = 'dt-grab'; grab.setAttribute('aria-hidden', 'true'); sheet.appendChild(grab);
+    const head = document.createElement('div'); head.className = 'dt-head';
     const h3 = document.createElement('h3'); h3.textContent = '\u23F1 ' + what + ' time';
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'dt-close'; x.textContent = '\u2715'; x.setAttribute('aria-label', 'Close');
+    x.addEventListener('click', () => overlay.remove());
+    head.appendChild(h3); head.appendChild(x); sheet.appendChild(head);
     const sub = document.createElement('div'); sub.className = 'move-sub'; sub.textContent = 'How much time do you have each day? Shuffle and re-roll pick meals to match.';
-    sheet.appendChild(h3); sheet.appendChild(sub);
+    sheet.appendChild(sub);
     const opts = [[null, 'Any']].concat(EFFORT_LEVELS.map(l => [l.id, l.label]));
     weekDates().forEach(iso => {
       const d = dateFromISO(iso);
@@ -2317,11 +2350,11 @@ water:0::1`;
       sync(); row.appendChild(day); row.appendChild(chips); sheet.appendChild(row);
     });
     const note = document.createElement('div'); note.className = 'dt-note';
-    note.textContent = 'Easy: quick and simple. Medium: some time. High: happy to cook something involved. Frozen meals always count as Easy. If nothing matches, the closest meal is used and marked.';
+    note.textContent = 'Frozen meals always count as Easy. If nothing matches, the closest meal is used.';
     sheet.appendChild(note);
     const go = document.createElement('button'); go.type = 'button'; go.className = 'btn primary'; go.style.cssText = 'width:100%;min-height:46px';
     go.textContent = '\uD83C\uDFB2 Shuffle ' + what.toLowerCase() + 's now'; go.addEventListener('click', () => { overlay.remove(); shuffleAll(); });
-    const done = document.createElement('button'); done.type = 'button'; done.className = 'move-cancel'; done.textContent = 'Done';
+    const done = document.createElement('button'); done.type = 'button'; done.className = 'move-cancel'; done.textContent = 'Save preferences';   // choices are saved as you tap; this just closes
     done.addEventListener('click', () => overlay.remove());
     sheet.appendChild(go); sheet.appendChild(done);
     overlay.appendChild(sheet); document.body.appendChild(overlay);
@@ -2794,9 +2827,8 @@ water:0::1`;
       const eb = document.createElement('span');
       eb.className = 'c2-badge c2-effort e-' + lvl.id + (over ? ' over' : '');
       eb.title = 'Complexity: ' + lvl.label + (freezerItem ? ' (frozen meals are always Easy)' : effSrc.effort ? '' : ' (estimated)') + (over ? ' \u2013 more than this day has time for' : '');
-      const dots = document.createElement('span'); dots.className = 'c2-dots'; dots.setAttribute('aria-hidden', 'true');
-      for (let k = 1; k <= 3; k++) { const o = document.createElement('i'); if (k <= lvl.dots) o.className = 'on'; dots.appendChild(o); }
-      eb.appendChild(dots); eb.appendChild(document.createTextNode(lvl.label));
+      const dot = document.createElement('i'); dot.className = 'c2-dot'; dot.setAttribute('aria-hidden', 'true');
+      eb.appendChild(dot); eb.appendChild(document.createTextNode(lvl.label));
       badges.appendChild(eb);
     }
     const tb = document.createElement('button'); tb.type = 'button'; tb.className = 'c2-badge c2-type';
@@ -5515,7 +5547,7 @@ ${shoppingHtml}
     return true;
   }
   // Pull the account's current name from the server, so a rename made on another phone arrives within about a minute.
-  var BUILD = '2026-12-18.4';    // shown in Settings so you can tell which copy of the app a phone is running
+  var BUILD = '2026-12-18.5';    // shown in Settings so you can tell which copy of the app a phone is running
   var nameCheck = 'not run yet';
   async function refreshAccountBoardName() {
     if (document.hidden || !auth || !auth.configured || !auth.user()) return;
@@ -5617,7 +5649,7 @@ ${shoppingHtml}
   })();
   (function bottomNav() {
     const nav = document.getElementById('bottomNav'); if (!nav) return;
-    const groups = { planner: ['boardView', 'weekLockedView'], recipes: ['recipesView', 'tryView', 'recipeCardView'], shopping: ['shoppingView'] };
+    const groups = { planner: ['boardView', 'weekLockedView'], recipes: ['recipesView', 'tryView', 'recipeCardView'], shopping: ['shoppingView'], profile: ['accountView'] };
     const shown = id => { const e = document.getElementById(id); return !!e && getComputedStyle(e).display !== 'none'; };
     function update() {
       let cur = ''; Object.keys(groups).forEach(k => { if (groups[k].some(shown)) cur = k; });
@@ -5633,6 +5665,7 @@ ${shoppingHtml}
       if (k === 'planner' || k === 'lunch') { CUR_BOARD = k === 'lunch' ? 'lunch' : 'dinner'; bags = {}; if (recipeCardView.style.display !== 'none') rcFrom = 'board'; document.getElementById('logoHome').click(); render(); update(); }
       else if (k === 'recipes') document.getElementById('recipesToggle').click();
       else if (k === 'shopping') document.getElementById('shoppingToggle').click();
+      else if (k === 'profile') document.getElementById('accountFixedBtn').click();   // same Account screen as the top-left button
       else if (k === 'account' && auth && auth.configured) { if (auth.user()) { try { await auth.signOut(); } catch (x) { /* the sign-out hook opens the login page */ } } else auth.open('signin'); }
     });
     update(); setTimeout(update, 600);
