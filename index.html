@@ -780,7 +780,6 @@
   <button type="button" data-nav="planner" aria-label="Dinner Planner" title="Dinner Planner"><span class="nav-ico" aria-hidden="true">🍽️</span><span>Dinner</span></button>
   <button type="button" data-nav="recipes"><span class="nav-ico" aria-hidden="true">📖</span><span>Recipes</span></button>
   <button type="button" data-nav="shopping"><span class="nav-ico" aria-hidden="true">🧺</span><span>Shopping</span></button>
-  <button type="button" data-nav="profile" aria-label="Profile" title="Profile"><span class="nav-ico" aria-hidden="true">👤</span><span>Profile</span></button>
 </nav>
 <div id="householdSetup" role="dialog" aria-label="Welcome to Bored of Dinner">
   <div class="setup-inner">
@@ -5547,7 +5546,7 @@ ${shoppingHtml}
     return true;
   }
   // Pull the account's current name from the server, so a rename made on another phone arrives within about a minute.
-  var BUILD = '2026-12-18.7';    // shown in Settings so you can tell which copy of the app a phone is running
+  var BUILD = '2026-12-18.8';    // shown in Settings so you can tell which copy of the app a phone is running
   var nameCheck = 'not run yet';
   async function refreshAccountBoardName() {
     if (document.hidden || !auth || !auth.configured || !auth.user()) return;
@@ -5649,7 +5648,7 @@ ${shoppingHtml}
   })();
   (function bottomNav() {
     const nav = document.getElementById('bottomNav'); if (!nav) return;
-    const groups = { planner: ['boardView', 'weekLockedView'], recipes: ['recipesView', 'tryView', 'recipeCardView'], shopping: ['shoppingView'], profile: ['accountView'] };
+    const groups = { planner: ['boardView', 'weekLockedView'], recipes: ['recipesView', 'tryView', 'recipeCardView'], shopping: ['shoppingView'] };
     const shown = id => { const e = document.getElementById(id); return !!e && getComputedStyle(e).display !== 'none'; };
     function update() {
       let cur = ''; Object.keys(groups).forEach(k => { if (groups[k].some(shown)) cur = k; });
@@ -5665,7 +5664,6 @@ ${shoppingHtml}
       if (k === 'planner' || k === 'lunch') { CUR_BOARD = k === 'lunch' ? 'lunch' : 'dinner'; bags = {}; if (recipeCardView.style.display !== 'none') rcFrom = 'board'; document.getElementById('logoHome').click(); render(); update(); }
       else if (k === 'recipes') document.getElementById('recipesToggle').click();
       else if (k === 'shopping') document.getElementById('shoppingToggle').click();
-      else if (k === 'profile') document.getElementById('accountFixedBtn').click();   // same Account screen as the top-left button
       else if (k === 'account' && auth && auth.configured) { if (auth.user()) { try { await auth.signOut(); } catch (x) { /* the sign-out hook opens the login page */ } } else auth.open('signin'); }
     });
     update(); setTimeout(update, 600);
