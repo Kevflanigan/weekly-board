@@ -694,12 +694,15 @@
   /* ---- Dice sits beside the card, not inside it ---- */
   .day-row{display:flex;align-items:center;gap:6px;min-width:0}
   .day-row > .cal-cell{flex:1 1 auto;min-width:0}
-  .day-row > .cal-dice{flex:0 0 34px;width:34px;height:34px;margin:0;padding:0;border-radius:11px;font-size:16px}
+  .day-row > .cal-dice{flex:0 0 32px;width:32px;height:32px;margin:0;padding:0;border-radius:10px;font-size:15px;background:transparent;border:1px solid var(--border);box-shadow:none}
+  .day-row > .cal-dice{filter:grayscale(1) opacity(.55)}
+  .day-row > .cal-dice:hover:not(:disabled),.day-row > .cal-dice:active:not(:disabled){filter:none;background:var(--accent-soft)}
+  .day-row > .cal-dice:disabled{filter:grayscale(1) opacity(.3)}
   .cal-cell.v2{padding:10px 8px 10px 10px;column-gap:10px}
   .c2-day{padding-right:8px;min-width:0}
   .c2-people span{display:none}
   .c2-people select{padding:2px 2px 2px 8px}
-  @media(max-width:370px){.day-row{gap:4px}.day-row > .cal-dice{flex-basis:30px;width:30px;height:32px}.cal-cell.v2{column-gap:7px;padding:9px 6px 9px 8px}}
+  @media(max-width:370px){.day-row{gap:4px}.day-row > .cal-dice{flex-basis:30px;width:30px;height:30px}.cal-cell.v2{column-gap:7px;padding:9px 6px 9px 8px}}
 
   /* tighter badges so complexity + type share one row where there is room */
   .cal-cell.v2{column-gap:8px}
@@ -710,13 +713,12 @@
   .c2-ctrl{gap:4px}
 
   /* ---- day time meter + meal complexity ---- */
-  .c2-time{display:inline-flex;align-items:center;gap:3px;align-self:flex-start;margin:5px 0 0 -6px;padding:7px 6px;border:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent}
-  .c2-time i{width:6px;height:6px;border-radius:50%;background:var(--ink-dim);opacity:.28}
-  .c2-time.set i.on{background:var(--accent);opacity:1}
-  .c2-time:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:8px}
   .c2-effort{cursor:default}
   .c2-effort.over{box-shadow:0 0 0 1.5px var(--accent) inset}
   #mealEffortSelect{min-width:0}
+  .eff-row{display:flex;gap:6px;margin:4px 0 12px}
+  .eff-chip{flex:1;min-height:40px;border:1px solid var(--border);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+  .eff-chip[aria-pressed="true"]{background:var(--accent-soft);border-color:transparent;color:var(--accent-deep)}
 </style>
 </head>
 <body>
@@ -735,7 +737,6 @@
   <button type="button" data-nav="planner" aria-label="Dinner Planner" title="Dinner Planner"><span class="nav-ico" aria-hidden="true">🍽️</span><span>Dinner</span></button>
   <button type="button" data-nav="recipes"><span class="nav-ico" aria-hidden="true">📖</span><span>Recipes</span></button>
   <button type="button" data-nav="shopping"><span class="nav-ico" aria-hidden="true">🧺</span><span>Shopping</span></button>
-  <button type="button" data-nav="account" id="navAccount" hidden><span class="nav-ico" aria-hidden="true">🚪</span><span class="nav-label">Log out</span></button>
 </nav>
 <div id="householdSetup" role="dialog" aria-label="Welcome to Bored of Dinner">
   <div class="setup-inner">
@@ -2219,11 +2220,10 @@ water:0::1`;
     return out;
   }
   function getEffort(iso) { const e = B().dayEffort && B().dayEffort[iso]; return EFFORT_LEVELS.find(l => l.id === e) || null; }
-  // Tap cycles Easy -> Medium -> High -> not set.
-  function cycleEffort(iso) {
+  // Set from the day's overflow (\u22EE) menu. null = no limit.
+  function setDayEffort(iso, id) {
     if (!B().dayEffort) B().dayEffort = {};
-    const cur = getEffort(iso), i = cur ? EFFORT_LEVELS.indexOf(cur) : -1;
-    if (i + 1 >= EFFORT_LEVELS.length) delete B().dayEffort[iso]; else B().dayEffort[iso] = EFFORT_LEVELS[i + 1].id;
+    if (EFFORT_RANK[id]) B().dayEffort[iso] = id; else delete B().dayEffort[iso];
     render(); persist();
   }
 
@@ -2503,6 +2503,19 @@ water:0::1`;
     sheet.appendChild(h3);
     sheet.appendChild(sub);
 
+    {   // time/effort this day has: drives which meals get picked
+      const lab = document.createElement('div'); lab.className = 'rc-empty'; lab.textContent = 'Time for this day'; sheet.appendChild(lab);
+      const row = document.createElement('div'); row.className = 'eff-row';
+      const opts = [[null, 'Any']].concat(EFFORT_LEVELS.map(l => [l.id, l.label]));
+      const sync = () => { const cur = (B().dayEffort && B().dayEffort[iso]) || null; row.querySelectorAll('button').forEach((bt, i) => bt.setAttribute('aria-pressed', String(opts[i][0] === cur))); };
+      opts.forEach(([id, text]) => {
+        const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'eff-chip'; bt.textContent = text;
+        bt.addEventListener('click', () => { setDayEffort(iso, id); sync(); });
+        row.appendChild(bt);
+      });
+      sync(); sheet.appendChild(row);
+    }
+
     {
       const wd = weekDates(), ix = wd.indexOf(iso);
       [[ix - 1, 'previous'], [ix + 1, 'next']].forEach(([j]) => {
@@ -2705,15 +2718,6 @@ water:0::1`;
     const dowEl = document.createElement('div'); dowEl.className = 'cal-dow-primary'; dowEl.textContent = dn;
     const dateEl = document.createElement('div'); dateEl.className = 'c2-date'; dateEl.textContent = shortDate(iso);
     dayWrap.appendChild(dowEl); dayWrap.appendChild(dateEl);
-    {   // how much time/effort this day has: tap to cycle Easy > Medium > High > not set
-      const dl = getEffort(iso);
-      const tm = document.createElement('button'); tm.type = 'button'; tm.className = 'c2-time' + (dl ? ' set' : '');
-      tm.setAttribute('aria-label', dn + ' time available: ' + (dl ? dl.label + ' (' + dl.hint + ')' : 'not set') + '. Tap to change.');
-      tm.title = dl ? 'Time for this day: ' + dl.label + ' (tap to change)' : 'Set how much time you have this day';
-      for (let k = 1; k <= 3; k++) { const o = document.createElement('i'); if (dl && k <= dl.dots) o.className = 'on'; tm.appendChild(o); }
-      tm.addEventListener('click', e => { e.stopPropagation(); cycleEffort(iso); });
-      dayWrap.appendChild(tm);
-    }
     cell.appendChild(dayWrap);
 
     // Badges: complexity first, then meal type. Both are plain buttons so nothing is lost.
@@ -5450,7 +5454,7 @@ ${shoppingHtml}
     return true;
   }
   // Pull the account's current name from the server, so a rename made on another phone arrives within about a minute.
-  var BUILD = '2026-12-17.4';    // shown in Settings so you can tell which copy of the app a phone is running
+  var BUILD = '2026-12-18.1';    // shown in Settings so you can tell which copy of the app a phone is running
   var nameCheck = 'not run yet';
   async function refreshAccountBoardName() {
     if (document.hidden || !auth || !auth.configured || !auth.user()) return;
