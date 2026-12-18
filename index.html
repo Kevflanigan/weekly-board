@@ -719,6 +719,10 @@
   .eff-row{display:flex;gap:6px;margin:4px 0 12px}
   .eff-chip{flex:1;min-height:40px;border:1px solid var(--border);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
   .eff-chip[aria-pressed="true"]{background:var(--accent-soft);border-color:transparent;color:var(--accent-deep)}
+
+  /* people count on top, horizontal ... menu below, centred on the same line */
+  .c2-ctrl{align-items:center}
+  .cal-cell.v2 .cal-overflow{flex:0 0 42px;width:42px;min-height:28px;height:28px;padding:0;display:flex;align-items:center;justify-content:center;color:var(--ink-dim)}
 </style>
 </head>
 <body>
@@ -2805,14 +2809,15 @@ water:0::1`;
     dice.disabled = pool.length === 0;
     dice.addEventListener('click', (e) => { e.stopPropagation(); rerollDay(iso); });
     const overflow = document.createElement('button');
-    overflow.type = 'button'; overflow.className = 'cal-overflow'; overflow.textContent = '\u22EE';
+    overflow.type = 'button'; overflow.className = 'cal-overflow';
+    overflow.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
     overflow.setAttribute('aria-label', 'More options for ' + dn);
     overflow.title = 'More options';
     overflow.addEventListener('click', e => { e.stopPropagation(); openDayPickerSheet(iso); });
     cell._dice = dice;   // renderBoard places the dice to the left of the card, outside it
     row.appendChild(overflow);
-    ctrl.appendChild(row);
     if (!special) ctrl.appendChild(servingWrap);
+    ctrl.appendChild(row);
     cell.appendChild(ctrl);
 
     return cell;
@@ -5454,7 +5459,7 @@ ${shoppingHtml}
     return true;
   }
   // Pull the account's current name from the server, so a rename made on another phone arrives within about a minute.
-  var BUILD = '2026-12-18.1';    // shown in Settings so you can tell which copy of the app a phone is running
+  var BUILD = '2026-12-18.2';    // shown in Settings so you can tell which copy of the app a phone is running
   var nameCheck = 'not run yet';
   async function refreshAccountBoardName() {
     if (document.hidden || !auth || !auth.configured || !auth.user()) return;
