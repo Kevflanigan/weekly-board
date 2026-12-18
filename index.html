@@ -762,6 +762,28 @@
   .cal-cell.v2 .c2-ctrl .cal-dice{flex:none;width:54px;height:32px;margin:0;padding:0;border-radius:999px;border:1px solid var(--border);background:transparent;box-shadow:none;font-size:15px;filter:grayscale(1) opacity(.55)}
   .cal-cell.v2 .c2-ctrl .cal-dice:hover:not(:disabled),.cal-cell.v2 .c2-ctrl .cal-dice:active:not(:disabled){filter:none;background:var(--accent-soft)}
   .cal-cell.v2 .c2-ctrl .cal-dice:disabled{filter:grayscale(1) opacity(.3)}
+
+  /* ---- Card v3: title on top, one balanced bottom row ---- */
+  .cal-cell.v2, .cal-cell.v2.uses-larder, .cal-cell.v2.is-freezer-pick{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"title title title" "day meta ctrl";row-gap:9px;column-gap:10px;align-items:center;min-height:0;padding:12px 10px 12px 12px}
+  .cal-cell.v2 .c2-title{grid-area:title;min-width:0;font-size:16px;-webkit-line-clamp:2}
+  .cal-cell.v2 .c2-day{grid-area:day}
+  .cal-cell.v2 .c2-meta{grid-area:meta;min-width:0}
+  .cal-cell.v2 .c2-ctrl{grid-area:ctrl;flex-direction:row;align-items:center;gap:6px}
+  .cal-cell.v2 .c2-badges{margin-top:0;align-items:center}
+  .cal-cell.v2 .cal-larder-note{margin-top:5px}
+  .cal-cell.v2 .cal-dow-primary{font-size:24px;font-weight:800;line-height:1.05}
+  .cal-cell.v2 .c2-date{margin-top:2px;font-size:12px}
+  .c2-people select{width:52px;min-height:36px}
+  .cal-cell.v2 .c2-ctrl .cal-dice{width:36px;height:36px;border-radius:50%;font-size:16px}
+  @media(max-width:370px){.cal-cell.v2 .cal-dow-primary{font-size:21px}.c2-people select{width:48px}.cal-cell.v2 .c2-ctrl{gap:4px}}
+
+  /* keep the pills on the same baseline as date + controls where there is room */
+  .cal-cell.v2 .c2-day{padding-right:7px}
+  .cal-cell.v2 .cal-dow-primary{font-size:23px}
+  .cal-cell.v2 .c2-badges{gap:3px}
+  .cal-cell.v2 .c2-badge{padding:0 6px;gap:3px}
+  .c2-people select{width:46px;padding-left:9px}
+  .cal-cell.v2 .c2-ctrl{gap:5px}
 </style>
 </head>
 <body>
@@ -2877,18 +2899,20 @@ water:0::1`;
         setTimeout(() => { const sel = document.getElementById('mealCategorySelect'), typ = document.getElementById('mealTypeSelect'), inp = document.getElementById('mealNameInput'); if (typ) { typ.value = isLunchCat(cat) ? 'lunch' : 'dinner'; typ.dispatchEvent(new Event('change')); } const lsel = document.getElementById('mealLunchCategorySelect'); if (isLunchCat(cat)) { if (lsel && cat !== 'lunch') lsel.value = cat; } else if (sel) sel.value = cat; if (inp) { inp.scrollIntoView({ block: 'center' }); inp.focus(); } }, 150);
       });
     }
-    const body = document.createElement('div');
-    body.className = 'cal-body';
-    body.appendChild(mealEl);
-    body.appendChild(badges);
+    // Title spans the full top row; the bottom row is: date | divider | pills | servings + dice
+    mealEl.classList.add('c2-title');
+    cell.insertBefore(mealEl, cell.firstChild);
+    const metaEl = document.createElement('div');
+    metaEl.className = 'c2-meta';
+    metaEl.appendChild(badges);
     if (larderMatches.length > 0) {
       const note = document.createElement('div');
       note.className = 'cal-larder-note';
       note.textContent = '\u{1F955} Uses: ' + larderMatches.join(', ');
       note.title = note.textContent;
-      body.appendChild(note);
+      metaEl.appendChild(note);
     }
-    cell.appendChild(body);
+    cell.appendChild(metaEl);
 
     attachLongPress(cell, () => openDayPickerSheet(iso));
 
@@ -5546,7 +5570,7 @@ ${shoppingHtml}
     return true;
   }
   // Pull the account's current name from the server, so a rename made on another phone arrives within about a minute.
-  var BUILD = '2026-12-18.8';    // shown in Settings so you can tell which copy of the app a phone is running
+  var BUILD = '2026-12-18.9';    // shown in Settings so you can tell which copy of the app a phone is running
   var nameCheck = 'not run yet';
   async function refreshAccountBoardName() {
     if (document.hidden || !auth || !auth.configured || !auth.user()) return;
