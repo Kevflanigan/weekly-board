@@ -218,7 +218,7 @@
   .ing-name-row .ing-name { flex:1; }
   .ing-recipe-btn { flex:0 0 auto; background:var(--accent-soft); color:var(--accent-deep); border:none; border-radius:999px; font-size:11px; font-weight:700; padding:6px 11px; cursor:pointer; font-family:inherit; white-space:nowrap; }
   .cal-meal.has-card { cursor:pointer; }
-  .cal-meal.has-card::after { content:" \1F4D6"; font-size:0.85em; opacity:0.7; }
+  .cal-meal.has-card::after { content:"\00A0\1F4D6"; font-size:0.85em; opacity:0.7; }
   .rc-meta { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 4px; }
   .rc-meta span { font-size:12px; background:var(--accent-soft); color:var(--accent-deep); padding:5px 12px; border-radius:999px; }
   .rc-box { margin-top:14px; }
@@ -663,7 +663,7 @@
   .cal-cell.v2 .cal-dow-primary{font-size:21px;white-space:nowrap}
   .c2-date{margin-top:3px;font-size:11px;color:var(--ink-dim);white-space:nowrap}
   .cal-cell.v2 .cal-body{grid-column:auto;min-width:0;padding:0}
-  .cal-cell.v2 .cal-meal{font-size:14px;font-weight:700;line-height:1.3;overflow-wrap:anywhere;word-break:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+  .cal-cell.v2 .cal-meal{font-size:16px;font-weight:700;line-height:1.28;overflow-wrap:anywhere;word-break:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
   .cal-cell.v2 .cal-meal.placeholder{font-weight:400}
   .c2-badges{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;min-width:0}
   .c2-badge{display:inline-flex;align-items:center;gap:5px;min-height:24px;padding:0 9px;border:1px solid var(--border);border-radius:999px;background:var(--bg);color:var(--ink);font:inherit;font-size:11px;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;-webkit-tap-highlight-color:transparent}
@@ -677,16 +677,14 @@
   .c2-dots i.on{opacity:.9}
   .cal-cell.v2 .cal-larder-note{margin-top:6px;font-size:10px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .c2-ctrl{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
-  .c2-ctrl-row{display:flex;align-items:center;gap:2px}
   .cal-cell.v2 .cal-dice{flex:0 0 34px;width:34px;height:34px;margin:0;border-radius:10px;font-size:16px}
-  .cal-cell.v2 .cal-overflow{flex:0 0 22px;width:22px;min-height:34px;margin:0;font-size:21px}
   .c2-people{display:flex;align-items:center;gap:2px;margin:0;font-size:12px;color:var(--ink-dim)}
   .c2-people select{width:46px;min-height:32px;padding:2px 2px 2px 6px;border:1px solid var(--border);border-radius:999px;background:var(--bg);color:var(--ink);font:inherit;font-size:15px;font-weight:700}
   @media(max-width:370px){
     .cal-cell.v2{column-gap:8px;padding:10px 8px 10px 10px}
     .c2-day{padding-right:7px;min-width:40px}
     .cal-cell.v2 .cal-dow-primary{font-size:18px}
-    .cal-cell.v2 .cal-meal{font-size:13px}
+    .cal-cell.v2 .cal-meal{font-size:15px}
     .c2-badge{padding:0 7px;font-size:10px}
     .c2-people span{display:none}
   }
@@ -722,7 +720,7 @@
 
   /* people count on top, horizontal ... menu below, centred on the same line */
   .c2-ctrl{align-items:center}
-  .cal-cell.v2 .cal-overflow{flex:0 0 42px;width:42px;min-height:28px;height:28px;padding:0;display:flex;align-items:center;justify-content:center;color:var(--ink-dim)}
+  .cal-cell.v2{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 </style>
 </head>
 <body>
@@ -2392,6 +2390,8 @@ water:0::1`;
     let timer = null;
     let startX = 0, startY = 0;
     const isInteractive = (target) => !!target.closest('input, select, button');
+    let fired = false;
+    cardEl.addEventListener('click', (e) => { if (fired) { fired = false; e.stopPropagation(); e.preventDefault(); } }, true);   // swallow the click that follows a long press
 
     const cancel = () => {
       clearTimeout(timer);
@@ -2401,10 +2401,11 @@ water:0::1`;
 
     cardEl.addEventListener('pointerdown', (e) => {
       if (isInteractive(e.target)) return;
-      startX = e.clientX; startY = e.clientY;
+      startX = e.clientX; startY = e.clientY; fired = false;
       cardEl.classList.add('pressing');
       timer = setTimeout(() => {
         cardEl.classList.remove('pressing');
+        fired = true;
         onLongPress();
       }, LONG_PRESS_MS);
     });
@@ -2799,7 +2800,6 @@ water:0::1`;
     attachLongPress(cell, () => openDayPickerSheet(iso));
 
     const ctrl = document.createElement('div'); ctrl.className = 'c2-ctrl';
-    const row = document.createElement('div'); row.className = 'c2-ctrl-row';
     const dice = document.createElement('button');
     dice.className = 'cal-dice';
     dice.type = 'button';
@@ -2808,17 +2808,9 @@ water:0::1`;
     dice.textContent = '\u{1F3B2}';
     dice.disabled = pool.length === 0;
     dice.addEventListener('click', (e) => { e.stopPropagation(); rerollDay(iso); });
-    const overflow = document.createElement('button');
-    overflow.type = 'button'; overflow.className = 'cal-overflow';
-    overflow.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
-    overflow.setAttribute('aria-label', 'More options for ' + dn);
-    overflow.title = 'More options';
-    overflow.addEventListener('click', e => { e.stopPropagation(); openDayPickerSheet(iso); });
     cell._dice = dice;   // renderBoard places the dice to the left of the card, outside it
-    row.appendChild(overflow);
     if (!special) ctrl.appendChild(servingWrap);
-    ctrl.appendChild(row);
-    cell.appendChild(ctrl);
+    if (ctrl.childNodes.length) cell.appendChild(ctrl);
 
     return cell;
   }
@@ -5459,7 +5451,7 @@ ${shoppingHtml}
     return true;
   }
   // Pull the account's current name from the server, so a rename made on another phone arrives within about a minute.
-  var BUILD = '2026-12-18.2';    // shown in Settings so you can tell which copy of the app a phone is running
+  var BUILD = '2026-12-18.3';    // shown in Settings so you can tell which copy of the app a phone is running
   var nameCheck = 'not run yet';
   async function refreshAccountBoardName() {
     if (document.hidden || !auth || !auth.configured || !auth.user()) return;
