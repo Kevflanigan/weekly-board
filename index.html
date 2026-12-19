@@ -807,6 +807,28 @@
   .shop-summary{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 10px}
   .shop-summary .shop-count,.shop-summary .shop-tools{margin:0}
   .shop-summary .shop-tools .btn{min-height:34px;padding:0 14px;font-size:12px}
+
+  /* ---- readable sizes (nothing under 11px except tiny decorative bits) ---- */
+  .cal-cell.v2 .c2-badge{font-size:11px;min-height:24px}
+  .cal-cell.v2 .cal-larder-note{font-size:11px}
+  .pref-sub{font-size:11.5px}
+  .sw-text{font-size:10px}
+  #accountFixedBtn small{font-size:10px}
+  .lw-pill{font-size:11px}
+  .beta-pill{font-size:10.5px}
+  .shop-aisle-select{font-size:11px}
+  /* narrow phones: keep complexity + meal type on one row by showing the type as its icon only (label stays in the tooltip) */
+  @media(max-width:380px){
+    .c2-type .lb-tx{display:none}
+    .cal-cell.v2 .c2-type{padding:0 8px}
+  }
+
+  /* reclaim a few px so the larger pills still sit on one line at ~390px */
+  .cal-cell.v2, .cal-cell.v2.uses-larder, .cal-cell.v2.is-freezer-pick{column-gap:8px}
+  .cal-cell.v2 .c2-badge{padding:0 5px}
+  .c2-people select{width:44px}
+  .cal-cell.v2 .c2-ctrl{gap:4px}
+  .cal-cell.v2 .c2-day{padding-right:6px}
 </style>
 </head>
 <body>
@@ -2878,9 +2900,11 @@ water:0::1`;
     const tb = document.createElement('button'); tb.type = 'button'; tb.className = 'c2-badge c2-type';
     const tIcon = freezerItem ? '\u2744\uFE0F' : special ? special.emoji : meta.emoji;
     const tLabel = freezerItem ? 'Freezer' : special ? special.label : meta.label;
-    tb.textContent = tIcon + ' ' + tLabel;
+    const ti = document.createElement('span'); ti.className = 'lb-ic'; ti.textContent = tIcon;
+    const tl = document.createElement('span'); tl.className = 'lb-tx'; tl.textContent = tLabel;
+    tb.appendChild(ti); tb.appendChild(tl);
     tb.setAttribute('aria-label', 'Change ' + what + ' type for ' + dn + ' (now ' + tLabel + ')');
-    tb.title = 'Change ' + dn + ' ' + what + ' type';
+    tb.title = tLabel + ' (tap to change ' + dn + ' ' + what + ' type)';
     tb.addEventListener('click', e => { e.stopPropagation(); openGroupSheet(iso); });
     badges.appendChild(tb);
 
@@ -5569,7 +5593,7 @@ ${shoppingHtml}
     return true;
   }
   // Pull the account's current name from the server, so a rename made on another phone arrives within about a minute.
-  var BUILD = '2026-12-19.3';    // shown in Settings so you can tell which copy of the app a phone is running
+  var BUILD = '2026-12-19.4';    // shown in Settings so you can tell which copy of the app a phone is running
   var nameCheck = 'not run yet';
   async function refreshAccountBoardName() {
     if (document.hidden || !auth || !auth.configured || !auth.user()) return;
