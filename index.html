@@ -829,6 +829,21 @@
   .c2-people select{width:44px}
   .cal-cell.v2 .c2-ctrl{gap:4px}
   .cal-cell.v2 .c2-day{padding-right:6px}
+
+  /* ---- undo toast, empty board, tidy ingredient rows ---- */
+  #undoToast{position:fixed;left:12px;right:12px;bottom:calc(78px + env(safe-area-inset-bottom,0px));max-width:460px;margin:0 auto;z-index:95;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:14px;background:var(--ink);color:var(--title-cream);font-size:13px;box-shadow:0 6px 20px rgba(28,25,23,.25)}
+  #undoToast button{border:0;background:transparent;color:#FFB89E;font:inherit;font-weight:700;font-size:13px;padding:6px 8px;cursor:pointer}
+  .empty-board{text-align:center;padding:28px 20px}
+  .empty-board .empty-emoji{font-size:40px;line-height:1;margin-bottom:8px}
+  .empty-board h2{margin:0 0 6px}
+  .empty-board .btn{margin-top:12px}
+  .rc-list li{align-items:flex-start}
+  .rc-list .amt{flex:0 0 80px;overflow-wrap:anywhere}
+  .rc-list .ing-text{flex:1 1 0;min-width:0;overflow-wrap:anywhere}
+  .rc-list .ing-text .prep{display:block;margin-top:1px;font-size:12px;opacity:.65}
+  .rc-list li > span:not(.amt):not(.ing-text){flex:none;align-self:flex-start}
+  .rc-list .cal-chip{border-color:transparent;font-size:12px;min-height:32px;margin:-6px 0;padding:2px 6px;opacity:.7}
+  .rc-list .cal-chip.you{border-color:currentColor;opacity:1}
 </style>
 </head>
 <body>
@@ -2294,12 +2309,26 @@ water:0::1`;
     return bag.pop();
   }
 
+  // Small bottom toast with one action (used for Undo). One at a time; fades after 8 seconds.
+  let toastTimer = null;
+  function showUndoToast(message, onUndo) {
+    const old = document.getElementById('undoToast'); if (old) old.remove(); clearTimeout(toastTimer);
+    const t = document.createElement('div'); t.id = 'undoToast'; t.setAttribute('role', 'status');
+    const msg = document.createElement('span'); msg.textContent = message;
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Undo';
+    b.addEventListener('click', () => { clearTimeout(toastTimer); t.remove(); onUndo(); });
+    t.appendChild(msg); t.appendChild(b); document.body.appendChild(t);
+    toastTimer = setTimeout(() => t.remove(), 8000);
+  }
+
   function shuffleAll() {
+    const which = CUR_BOARD, before = JSON.stringify(B().plan || {}), hadMeals = Object.values(B().plan || {}).some(Boolean);
     bags = {};
     // fill the tightest days first so they get the easy meals before the bag runs down
     const rank = iso => (B().dayEffort && EFFORT_RANK[B().dayEffort[iso]]) || 9;
     weekDates().slice().sort((a, b) => rank(a) - rank(b)).forEach(iso => { B().plan[iso] = drawFromBag(categoryFor(iso), iso) || null; });
     render(); persist();
+    if (hadMeals) showUndoToast('Week shuffled', () => { if (CUR_BOARD !== which) return; B().plan = JSON.parse(before); render(); persist(); });
   }
 
   function rerollDay(iso) {
@@ -2830,6 +2859,25 @@ water:0::1`;
 
   function renderBoard() {
     weeksContainer.innerHTML = '';
+    const shuffleBtn = document.getElementById('shuffleAllTop');
+    const noRecipes = !weekDates().some(iso => categoryCandidates(categoryFor(iso)).length > 0 || (B().plan || {})[iso]);
+    if (shuffleBtn) shuffleBtn.disabled = noRecipes;
+    if (noRecipes) {
+      const lunch = CUR_BOARD === 'lunch', what = lunch ? 'lunch' : 'dinner';
+      const box = document.createElement('div'); box.className = 'box empty-board';
+      const em = document.createElement('div'); em.className = 'empty-emoji'; em.setAttribute('aria-hidden', 'true'); em.textContent = lunch ? '\uD83E\uDD6A' : '\uD83C\uDF7D\uFE0F';
+      const h = document.createElement('h2'); h.textContent = 'No ' + what + ' recipes yet';
+      const sub = document.createElement('p'); sub.className = 'sub'; sub.textContent = 'Add a ' + what + ' recipe and it will appear here, ready to shuffle.';
+      const go = document.createElement('button'); go.type = 'button'; go.className = 'btn primary'; go.textContent = '+ Add a ' + what + ' recipe';
+      go.addEventListener('click', () => {
+        document.querySelector('#bottomNav button[data-nav="recipes"]').click();
+        const t = document.getElementById('mealTypeSelect'); if (t) { t.value = what; t.dispatchEvent(new Event('change')); }
+        setTimeout(() => { const i = document.getElementById('mealNameInput'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } }, 150);
+      });
+      box.appendChild(em); box.appendChild(h); box.appendChild(sub); box.appendChild(go);
+      weeksContainer.appendChild(box);
+      return;
+    }
     const grid = document.createElement('div');
     grid.className = 'cal-grid';
     const wd = weekDates();
@@ -5593,7 +5641,7 @@ ${shoppingHtml}
     return true;
   }
   // Pull the account's current name from the server, so a rename made on another phone arrives within about a minute.
-  var BUILD = '2026-12-19.4';    // shown in Settings so you can tell which copy of the app a phone is running
+  var BUILD = '2026-12-19.6';    // shown in Settings so you can tell which copy of the app a phone is running
   var nameCheck = 'not run yet';
   async function refreshAccountBoardName() {
     if (document.hidden || !auth || !auth.configured || !auth.user()) return;
@@ -5708,6 +5756,7 @@ ${shoppingHtml}
     ['boardView', 'weekLockedView', 'recipesView', 'tryView', 'recipeCardView', 'shoppingView', 'ingredientsView', 'freezerView'].forEach(id => { const e = document.getElementById(id); if (e) mo.observe(e, { attributes: true, attributeFilter: ['style'] }); });
     nav.addEventListener('click', async e => {
       const b = e.target.closest('button[data-nav]'); if (!b) return; const k = b.dataset.nav;
+      const tt = document.getElementById('undoToast'); if (tt) tt.remove();   // an Undo offer belongs to the screen it was made on
       if (k === 'planner' || k === 'lunch') { CUR_BOARD = k === 'lunch' ? 'lunch' : 'dinner'; bags = {}; if (recipeCardView.style.display !== 'none') rcFrom = 'board'; document.getElementById('logoHome').click(); render(); update(); }
       else if (k === 'recipes') document.getElementById('recipesToggle').click();
       else if (k === 'shopping') document.getElementById('shoppingToggle').click();
@@ -5762,7 +5811,7 @@ ${shoppingHtml}
     if (!m.ingredients.length) ib.appendChild(mk('div', 'rc-empty', 'No ingredients yet. Tap \u201CEdit recipe\u201D to add them, with amounts.'));
     else {
       const ul = mk('ul', 'rc-list');
-      m.ingredients.forEach(ing => { const li = mk('li'); const a0 = amountOf(m, ing), e0 = (m.amounts || []).find(x => x.name.toLowerCase() === ing.toLowerCase()); li.appendChild(mk('span', 'amt', rcPeople && orig ? BOD.scaleAmountText(a0, orig, rcPeople) : a0)); li.appendChild(mk('span', 'nm', ing)); if (e0 && e0.prep) li.appendChild(mk('span', 'prep', ', ' + e0.prep)); if (calBy[ing.toLowerCase()]) li.appendChild(calChip(m, calBy[ing.toLowerCase()])); ul.appendChild(li); });
+      m.ingredients.forEach(ing => { const li = mk('li'); const a0 = amountOf(m, ing), e0 = (m.amounts || []).find(x => x.name.toLowerCase() === ing.toLowerCase()); li.appendChild(mk('span', 'amt', rcPeople && orig ? BOD.scaleAmountText(a0, orig, rcPeople) : a0)); const tx = mk('span', 'ing-text'); tx.appendChild(mk('span', 'nm', ing)); if (e0 && e0.prep) tx.appendChild(mk('span', 'prep', e0.prep)); li.appendChild(tx); if (calBy[ing.toLowerCase()]) li.appendChild(calChip(m, calBy[ing.toLowerCase()])); ul.appendChild(li); });
       ib.appendChild(ul);
     }
     body.appendChild(ib);
