@@ -294,9 +294,6 @@
   .day-servings{display:flex;align-items:center;gap:3px;margin-left:auto;flex:none;font-size:10px;color:var(--ink-dim)} .day-servings select{width:48px;min-height:30px;padding:3px 2px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:11px;text-align:center}
   .cal-dice:hover:not(:disabled) { background:var(--accent); color:#fff; }
 
-  footer.legend { margin:24px 0 4px; display:flex; flex-wrap:wrap; gap:10px 14px; font-size:10.5px; color:var(--ink-dim); }
-  footer.legend span { display:flex; align-items:center; gap:5px; }
-  footer.legend .swatch { width:8px; height:8px; border-radius:50%; display:inline-block; flex:none; }
 
   /* ---- Recipe box ---- */
   .box { background:var(--surface); border:1px solid var(--border); border-radius:18px; padding:20px; margin-top:36px; box-shadow:0 5px 18px var(--card-shadow); }
@@ -559,8 +556,6 @@
   #accountView .box{margin-bottom:12px}
   #accountView #householdBox{display:block!important}
   #accountView #jumpToHouseholdBtn{display:none}
-  #editRecipesToggle{background:#FF8A00!important;border-color:#FF8A00!important;color:#fff!important}
-  #editRecipesToggle.orange{background:#FF8A00!important;border-color:#FF8A00!important;color:#fff!important}
   #accountFixedBtn{position:absolute!important;top:50%!important;left:max(8px,calc((100vw - 760px)/2))!important;transform:translateY(-50%)!important;background:transparent!important;border:0!important;outline:none!important;box-shadow:none!important;border-radius:0;min-width:0!important;min-height:0!important;width:52px!important;height:52px!important;padding:2px!important;gap:3px;color:#F8F3ED!important;box-sizing:border-box;-webkit-appearance:none;appearance:none}
   #accountFixedBtn .account-person-icon{display:block;width:19px;height:19px;color:#F8F3ED!important}
   #accountFixedBtn small{color:#F8F3ED!important;font-size:8px}
@@ -571,7 +566,6 @@
   :root { --primary-orange:#FF7A00; }
   .btn.primary, .btn.orange,
   #addMealBtn, #addShoppingExtraBtn,
-  #shoppingChecklistToggle, #pinShoppingExtraBtn,
   #emailWeeklyPlanBtn, #sendMessageBtn, #shareAppBtn, #downloadBtn,
   .recipe-actions .btn, .rc-actions .btn, .scan-actions .btn.primary {
     background:#FF7A00 !important;
@@ -580,21 +574,18 @@
   }
   .btn.primary:hover, .btn.orange:hover,
   #addMealBtn:hover, #addShoppingExtraBtn:hover,
-  #shoppingChecklistToggle:hover, #pinShoppingExtraBtn:hover,
   #emailWeeklyPlanBtn:hover, #sendMessageBtn:hover, #shareAppBtn:hover, #downloadBtn:hover,
   .recipe-actions .btn:hover, .rc-actions .btn:hover {
     background:#F07000 !important;
     border-color:#F07000 !important;
   }
   .btn.primary:active, .btn.orange:active,
-  #addMealBtn:active, #addShoppingExtraBtn:active,
-  #shoppingChecklistToggle:active, #pinShoppingExtraBtn:active {
+  #addMealBtn:active, #addShoppingExtraBtn:active {
     background:#E86700 !important;
     border-color:#E86700 !important;
   }
   .btn.primary:disabled, .btn.orange:disabled,
-  #addMealBtn:disabled, #addShoppingExtraBtn:disabled,
-  #shoppingChecklistToggle:disabled, #pinShoppingExtraBtn:disabled {
+  #addMealBtn:disabled, #addShoppingExtraBtn:disabled {
     opacity:.55;
   }
 
@@ -603,7 +594,6 @@
   body.lunch-theme { --bg:#FFFBF0; --border:#F1E3BD; --accent:#E8A93B; --accent-soft:#FCF1D4; --accent-soft-hover:#F8E6B8; --accent-deep:#8A5A0B; background-image:linear-gradient(180deg,#FFFBF0,#FBF1D6); }
   body.lunch-theme .cal-cell { box-shadow:0 3px 8px rgba(190,140,40,.12); }
   #bottomNav button[data-nav="lunch"][aria-current="page"] { box-shadow:inset 0 3px 0 #E8A93B; }
-  body.lunch-theme .legend > span:nth-child(-n+4) { display:none; }
   .lock-both { display:flex; align-items:center; justify-content:center; gap:8px; margin:10px 0 2px; font-size:13px; color:var(--ink-dim); cursor:pointer; }
   .lock-both input { width:18px; height:18px; accent-color:var(--accent); }
   .week-label .board-pill { flex:0 0 auto; font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px; background:var(--accent-soft); color:var(--accent-deep); }
@@ -790,6 +780,33 @@
   /* tap the weekday/date for the day menu */
   .cal-cell.v2 .c2-day{cursor:pointer;-webkit-tap-highlight-color:rgba(224,86,56,.14)}
   .cal-cell.v2 .c2-day:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+
+  /* ---- Recipes + Shopping: calmer, list first ---- */
+  .recipes-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+  .recipes-actions .btn{flex:1 1 auto;min-height:38px;font-size:12px;padding:0 12px}
+  .recipes-actions .beta-pill{border-color:var(--accent);color:var(--accent-deep);background:transparent}
+  .recipes-actions .btn.active{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-deep)}
+  .example-details summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;font-family:'Fraunces',Georgia,serif;font-style:italic;font-weight:700;font-size:17px}
+  .example-details summary::-webkit-details-marker{display:none}
+  .example-details summary::after{content:'\203A';font-style:normal;font-size:22px;color:var(--ink-dim);transition:transform .15s}
+  .example-details[open] summary::after{transform:rotate(90deg)}
+  .example-details[open] summary{margin-bottom:8px}
+  #exampleBox{padding-top:14px;padding-bottom:14px}
+  .title-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .title-row h1{margin:0}
+  .help-btn{flex:0 0 32px;width:32px;height:32px;border-radius:50%;border:1px solid var(--border);background:transparent;color:var(--ink-dim);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+  .help-btn[aria-expanded="true"]{background:var(--accent-soft);color:var(--accent-deep)}
+  #shoppingHelp{margin-top:8px}
+  #shoppingView .header-actions{margin-top:10px}
+  #shoppingView .add-form{display:grid;grid-template-columns:62px minmax(0,1fr) auto;grid-template-areas:"name name add" "qty aisle pin";gap:8px;align-items:center;margin-bottom:12px}
+  #shoppingView .add-form .field-name{grid-area:name;min-width:0}
+  #shoppingView .shopping-extra-qty{grid-area:qty;width:100%;min-width:0}
+  #addShoppingExtraBtn{grid-area:add}
+  #shoppingView .shopping-extra-aisle{grid-area:aisle;width:100%;min-width:0}
+  #pinShoppingExtraBtn{grid-area:pin;background:transparent;border:1px solid var(--border);color:var(--accent-deep)}
+  .shop-summary{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 10px}
+  .shop-summary .shop-count,.shop-summary .shop-tools{margin:0}
+  .shop-summary .shop-tools .btn{min-height:34px;padding:0 14px;font-size:12px}
 </style>
 </head>
 <body>
@@ -911,13 +928,6 @@
       <p class="lock-hint">Locking saves this week and moves the boards on to next week. Tap "View previous week" any time to look back at your latest locked meals.</p>
       <div class="household-msg" id="lockMsg"></div>
     </div>
-    <footer class="legend">
-    <span><span class="swatch" style="background:var(--clay)"></span> 🥘 Traybake — Mon</span>
-    <span><span class="swatch" style="background:var(--herb)"></span> 🥗 Semi-healthy — Tue–Thu</span>
-    <span><span class="swatch" style="background:var(--tomato)"></span> 🍕 Indulgent — Fri, Sat</span>
-    <span><span class="swatch" style="background:var(--butter)"></span> 🍽️ Home-cooked — Sun</span>
-    <span><span class="swatch" style="background:transparent;border:2px solid var(--larder)"></span> Uses something from the larder</span>
-  </footer>
 
   <div class="box" id="householdBox">
     <h2>Household</h2>
@@ -954,10 +964,13 @@
 
 <div id="shoppingView" style="display: none;">
   <header class="top">
-    <h1>Shopping list</h1>
-    <p class="sub">Built automatically from each planned meal, scaled to the number of people selected for that day, plus anything you add yourself. Remove something with the × once it's in the trolley.</p>
+    <div class="title-row"><h1>Shopping list</h1><button type="button" class="help-btn" id="shoppingHelpBtn" aria-expanded="false" aria-controls="shoppingHelp" aria-label="How the shopping list works">?</button></div>
+    <div id="shoppingHelp" hidden>
+      <p class="sub">Built automatically from each planned meal, scaled to the number of people selected for that day, plus anything you add yourself. Remove something with the × once it's in the trolley.</p>
+      <p class="sub">📌 Pinned items, like milk, stay on your list every week. Tap a pin to pin or unpin.</p>
+      <p class="sub">Tip: hold an aisle name, then drag it to move it.</p>
+    </div>
     <div class="header-actions">
-      <button class="btn ghost" id="backToBoardFromShopping">← Back to board</button>
       <button class="btn ghost" id="shoppingChecklistToggle">Shopping list complete</button>
     </div>
   </header>
@@ -969,7 +982,6 @@
       <button class="btn ghost" id="pinShoppingExtraBtn" title="Add and always keep on the list">📌 Pin</button>
       <button class="btn" id="addShoppingExtraBtn">Add</button>
     </div>
-    <p class="lock-hint" style="margin:-8px 2px 14px;">📌 Pinned items, like milk, stay on your list every week. Tap a pin to pin or unpin.</p>
     <div id="shoppingListEl"></div>
     <div style="display:flex;justify-content:center;margin:22px 0 4px;"><button class="btn" id="letsGoShoppingBtn" style="width:100%;max-width:420px;min-height:52px;font-weight:700;">🛒 Let's go shopping</button></div>
   </div>
@@ -1008,17 +1020,18 @@
   <header class="top">
     <h1>Recipes</h1>
     <p class="sub">Your recipe box for the weekly board, plus a holding area for new recipes you want to try.</p>
-    <div class="header-actions" style="display:flex;flex-direction:column;gap:8px;align-items:stretch;">
-      <button class="btn primary" id="editRecipesToggle" type="button">✏️ Edit an existing recipe</button>
-      <button class="btn orange" id="tryToggle">Recipes to try →</button>
-      <button class="btn orange" id="scanBtn" type="button">📷 Scan a recipe <span class="beta-pill">Beta</span></button>
-      <button class="btn ghost" id="backToBoardFromRecipes">← Back to board</button>
+    <div class="header-actions recipes-actions">
+      <button class="btn ghost" id="editRecipesToggle" type="button">✏️ Edit an existing recipe</button>
+      <button class="btn ghost" id="tryToggle">Recipes to try →</button>
+      <button class="btn ghost" id="scanBtn" type="button">📷 Scan a recipe <span class="beta-pill">Beta</span></button>
     </div>
   </header>
   <div class="box" id="exampleBox" style="display:none;">
-    <h2>Example recipes</h2>
+    <details class="example-details">
+    <summary>Example recipes</summary>
     <p class="box-note">We have added 10 example recipes and a few sample freezer, fridge and larder items so you can see how everything works. Clear them to start from scratch. Anything you add or change yourself stays.</p>
     <button class="btn ghost" id="clearExamplesBtn" type="button">Clear example recipes</button>
+    </details>
   </div>
   <div class="box">
     <h2>Add new recipes</h2>
@@ -3580,15 +3593,16 @@ water:0::1`;
     actionText.style.marginBottom = '0';
     actionText.textContent = shoppingChecklistMode ? 'Tick each item as you put it in the trolley.' : 'Your shopping list is ready.';
     actionRow.appendChild(actionText);
-    shoppingListEl.appendChild(actionRow);
+    if (shoppingChecklistMode) shoppingListEl.appendChild(actionRow);
     const count = document.createElement('div');
     count.className = 'shop-count';
     count.textContent = items.length + ' item' + (items.length === 1 ? '' : 's');
-    shoppingListEl.appendChild(count);
+    const summary = document.createElement('div'); summary.className = 'shop-summary';
+    summary.appendChild(count); shoppingListEl.appendChild(summary);
     const tools = document.createElement('div'); tools.className = 'shop-tools';
     const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'btn ghost'; rb.textContent = 'Reset list';
     rb.addEventListener('click', () => askOk('Reset your shopping list?', 'Starts a fresh list. Your pinned items come back, the list is rebuilt from the meals on your board, and ticks, removed items and one-off items you added are cleared.', 'Reset list', resetShoppingList));
-    tools.appendChild(rb); shoppingListEl.appendChild(tools);
+    tools.appendChild(rb); summary.appendChild(tools);
     // Remove checks for ingredients that are no longer on the current list.
     const currentKeys = new Set(items.map(item => item.toLowerCase()));
     Object.keys(shoppingChecked).forEach(key => {
@@ -3607,7 +3621,6 @@ water:0::1`;
     const order = (STATE.shoppingAisleOrder || DEFAULT_AISLES.slice()).slice();
     grouped.forEach((_, aisle) => { if (!order.includes(aisle)) order.push(aisle); });
     const vis = order.filter(aisle => grouped.has(aisle));
-    if (vis.length > 1) { const hint = document.createElement('p'); hint.className = 'shop-hint'; hint.textContent = 'Tip: hold an aisle name, then drag it to move it.'; shoppingListEl.appendChild(hint); }
     vis.forEach(aisle => {
       const section = document.createElement('section'); section.className = 'shopping-aisle-section'; section.dataset.aisle = aisle;
       const head = document.createElement('div'); head.className = 'shopping-aisle-heading';
@@ -4248,7 +4261,7 @@ ${shoppingHtml}
   document.getElementById('ingredientsToggle').addEventListener('click', showIngredientsView);
   document.getElementById('backToBoard').addEventListener('click', showBoardView);
   document.getElementById('shoppingToggle').addEventListener('click', showShoppingView);
-  document.getElementById('backToBoardFromShopping').addEventListener('click', showBoardView);
+  document.getElementById('shoppingHelpBtn').addEventListener('click', () => { const h = document.getElementById('shoppingHelp'), b = document.getElementById('shoppingHelpBtn'); h.hidden = !h.hidden; b.setAttribute('aria-expanded', String(!h.hidden)); });
 ///document.getElementById('resetShoppingList').addEventListener('click', resetShoppingList);
   document.getElementById('shoppingChecklistToggle').addEventListener('click', toggleShoppingChecklist);
   const shoppingExtraInput = document.getElementById('shoppingExtraInput');
@@ -4288,15 +4301,13 @@ ${shoppingHtml}
     const btn = document.getElementById('editRecipesToggle');
     const input = document.getElementById('recipeSearch');
     btn.textContent = recipesEditMode ? '✓ Choose a recipe below to edit' : '✏️ Edit an existing recipe';
-    btn.classList.toggle('primary', !recipesEditMode);
-    btn.classList.toggle('orange', recipesEditMode);
+    btn.classList.toggle('active', recipesEditMode);
     input.placeholder = recipesEditMode ? 'Search for a recipe to edit' : 'Search meals or ingredients';
     input.setAttribute('aria-label', input.placeholder);
     renderKanban();
     document.getElementById('recipeSearchWrap').scrollIntoView({ behavior: 'smooth', block: 'center' });
     input.focus();
   });
-  document.getElementById('backToBoardFromRecipes').addEventListener('click', showBoardView);
   document.getElementById('tryToggle').addEventListener('click', showTryView);
   document.getElementById('backToRecipes').addEventListener('click', showRecipesView);
   document.getElementById('addTryBtn').addEventListener('click', () => { addTryRecipe(tryNameInput.value, tryLinkInput.value); tryNameInput.value = ''; tryLinkInput.value = ''; });
@@ -5558,7 +5569,7 @@ ${shoppingHtml}
     return true;
   }
   // Pull the account's current name from the server, so a rename made on another phone arrives within about a minute.
-  var BUILD = '2026-12-19.1';    // shown in Settings so you can tell which copy of the app a phone is running
+  var BUILD = '2026-12-19.3';    // shown in Settings so you can tell which copy of the app a phone is running
   var nameCheck = 'not run yet';
   async function refreshAccountBoardName() {
     if (document.hidden || !auth || !auth.configured || !auth.user()) return;
