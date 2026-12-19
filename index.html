@@ -612,7 +612,6 @@
   .week-label .board-dates { font-weight:400; color:var(--ink-dim); }
 
   /* Freezer, Fridge and Larder: standardise primary action controls to the app orange. */
-  #viewFrozenLink, #viewPantryLink, #viewLarderLink,
   #addFreezerBtn, #freezerView .btn:not(.ghost):not(.secondary),
   #fridgeView .btn:not(.ghost):not(.secondary),
   .larder-panel .larder-entry .btn,
@@ -621,7 +620,6 @@
     border-color:#FF7A00 !important;
     color:#FFFFFF !important;
   }
-  #viewFrozenLink:hover, #viewPantryLink:hover, #viewLarderLink:hover,
   #addFreezerBtn:hover, #freezerView .btn:not(.ghost):not(.secondary):hover,
   #fridgeView .btn:not(.ghost):not(.secondary):hover,
   .larder-panel .larder-entry .btn:hover,
@@ -629,7 +627,6 @@
     background:#F07000 !important;
     border-color:#F07000 !important;
   }
-  #viewFrozenLink:active, #viewPantryLink:active, #viewLarderLink:active,
   #addFreezerBtn:active, #freezerView .btn:not(.ghost):not(.secondary):active,
   #fridgeView .btn:not(.ghost):not(.secondary):active,
   .larder-panel .larder-entry .btn:active,
@@ -780,6 +777,19 @@
   .cal-cell.v2 .c2-badge{padding:0 6px;gap:3px}
   .c2-people select{width:46px;padding-left:9px}
   .cal-cell.v2 .c2-ctrl{gap:5px}
+
+  /* ---- calmer board: Shuffle is the one solid button ---- */
+  .view-btn, .pref-row .view-btn{background:transparent;border:1px solid var(--border);color:var(--accent-deep)}
+  .pref-row.off .view-btn{background:transparent;border:1px solid var(--border);color:var(--ink-dim)}
+  .lock-group{flex-direction:column;align-items:stretch;gap:6px}
+  .lock-group .btn.lock-main{order:-1;flex:none;width:100%;border-radius:999px;border:1.5px solid var(--accent);background:transparent;color:var(--accent-deep);box-shadow:none;padding:12px 14px}
+  .lock-group .btn.lock-main:hover{background:var(--accent-soft)}
+  .lock-group .btn.lock-view{flex:none;width:100%;border:0;border-radius:999px;background:transparent;color:var(--ink-dim);box-shadow:none;padding:8px 10px;text-decoration:underline;text-underline-offset:3px}
+  .lock-group .btn.lock-view:hover{background:var(--accent-soft)}
+  .lock-week .lock-both{display:flex;justify-content:center}
+  /* tap the weekday/date for the day menu */
+  .cal-cell.v2 .c2-day{cursor:pointer;-webkit-tap-highlight-color:rgba(224,86,56,.14)}
+  .cal-cell.v2 .c2-day:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
 </style>
 </head>
 <body>
@@ -824,6 +834,31 @@
 <div id="accountView" style="display:none;max-width:760px;margin:0 auto;padding:18px 16px 100px;">
   <header class="top" style="margin-bottom:10px;"><h1>Account</h1><div class="header-actions"><button type="button" class="btn ghost" id="accountBackBtn">← Back to board</button></div></header>
   <div id="accountContent"></div>
+  <div class="box email-week-box">
+    <h2>Email my week</h2>
+    <p>Meal plan and shopping list ready? Enter your email here</p>
+    <div class="email-week-row">
+      <input type="email" id="emailWeekInput" placeholder="you@example.com" autocomplete="email" inputmode="email" maxlength="254">
+      <button class="btn primary" type="button" id="emailWeekBtn">✉ Email weekly meal plan </button>
+    </div>
+    <div class="email-week-status" id="emailWeekStatus" aria-live="polite"></div>
+  </div>
+
+  <div class="box" id="contactBox">
+    <h2>Contact us</h2>
+    <p style="margin:6px 0 4px;font-size:12px;color:var(--ink-dim);line-height:1.5;">Questions, ideas, or something not working? Send us a message.</p>
+    <div class="contact-field"><label for="contactSubject">Subject</label><input type="text" id="contactSubject" maxlength="120" autocomplete="off"></div>
+    <div class="contact-field"><label for="contactEmail">Your email</label><input type="email" id="contactEmail" maxlength="200" placeholder="you@example.com" autocomplete="email" autocapitalize="off" spellcheck="false"></div>
+    <div class="contact-field"><label for="contactMessage">Message</label><textarea id="contactMessage" rows="5" maxlength="2000"></textarea></div>
+    <input type="text" id="contactWebsite" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;">
+    <button class="btn primary" id="contactSendBtn" type="button" style="width:100%;flex:none;margin-top:6px;">Send message</button>
+    <div class="household-msg" id="contactMsg" aria-live="polite"></div>
+  </div>
+
+  <div class="legal-links">
+    <a href="https://boredofdinner.co.uk/privacy-policy" target="_blank" rel="noopener">Privacy policy</a> &middot; <a href="https://boredofdinner.co.uk/account-deletion" target="_blank" rel="noopener">Account deletion</a>
+  </div>
+
 </div>
 <div class="wrap">
 <div id="bootSplash" style="padding:64px 24px;text-align:center;font-family:'Space Mono','Courier New',monospace;font-size:13px;line-height:1.7;color:#78716C;">Loading Bored of Dinner&hellip;<br><span style="font-size:11px;">If this message stays, open this file in Chrome or Safari rather than a file preview.</span></div>
@@ -870,7 +905,7 @@
     <div class="lock-week">
       <div class="lock-group">
         <button class="btn lock-view" id="viewLockedBtn">📋 View previous week</button>
-        <button class="btn orange lock-main" id="lockWeekBtn">🔒 Lock this week's meal plan</button>
+        <button class="btn lock-main" id="lockWeekBtn">🔒 Lock this week's meal plan</button>
       </div>
       <label class="lock-both"><input type="checkbox" id="lockBothChk" checked> <span id="lockBothLbl">Also lock lunches</span></label>
       <p class="lock-hint">Locking saves this week and moves the boards on to next week. Tap "View previous week" any time to look back at your latest locked meals.</p>
@@ -884,36 +919,11 @@
     <span><span class="swatch" style="background:transparent;border:2px solid var(--larder)"></span> Uses something from the larder</span>
   </footer>
 
-  <div class="box email-week-box">
-    <h2>Email my week</h2>
-    <p>Meal plan and shopping list ready? Enter your email here</p>
-    <div class="email-week-row">
-      <input type="email" id="emailWeekInput" placeholder="you@example.com" autocomplete="email" inputmode="email" maxlength="254">
-      <button class="btn primary" type="button" id="emailWeekBtn">✉ Email weekly meal plan </button>
-    </div>
-    <div class="email-week-status" id="emailWeekStatus" aria-live="polite"></div>
-  </div>
-
   <div class="box" id="householdBox">
     <h2>Household</h2>
     <p id="householdStatusText" style="margin:6px 0 0;font-size:12px;color:var(--ink-dim);line-height:1.5;"></p>
     <div class="household-row" id="householdActions"></div>
     <div class="household-msg" id="householdBoxMsg"></div>
-  </div>
-
-  <div class="box" id="contactBox">
-    <h2>Contact us</h2>
-    <p style="margin:6px 0 4px;font-size:12px;color:var(--ink-dim);line-height:1.5;">Questions, ideas, or something not working? Send us a message.</p>
-    <div class="contact-field"><label for="contactSubject">Subject</label><input type="text" id="contactSubject" maxlength="120" autocomplete="off"></div>
-    <div class="contact-field"><label for="contactEmail">Your email</label><input type="email" id="contactEmail" maxlength="200" placeholder="you@example.com" autocomplete="email" autocapitalize="off" spellcheck="false"></div>
-    <div class="contact-field"><label for="contactMessage">Message</label><textarea id="contactMessage" rows="5" maxlength="2000"></textarea></div>
-    <input type="text" id="contactWebsite" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;">
-    <button class="btn primary" id="contactSendBtn" type="button" style="width:100%;flex:none;margin-top:6px;">Send message</button>
-    <div class="household-msg" id="contactMsg" aria-live="polite"></div>
-  </div>
-
-  <div class="legal-links">
-    <a href="https://boredofdinner.co.uk/privacy-policy" target="_blank" rel="noopener">Privacy policy</a> &middot; <a href="https://boredofdinner.co.uk/account-deletion" target="_blank" rel="noopener">Account deletion</a>
   </div>
 
   <div style="text-align:center;margin:6px 0 28px;">
@@ -2834,6 +2844,10 @@ water:0::1`;
     const dowEl = document.createElement('div'); dowEl.className = 'cal-dow-primary'; dowEl.textContent = dn;
     const dateEl = document.createElement('div'); dateEl.className = 'c2-date'; dateEl.textContent = shortDate(iso);
     dayWrap.appendChild(dowEl); dayWrap.appendChild(dateEl);
+    dayWrap.setAttribute('role', 'button'); dayWrap.tabIndex = 0; dayWrap.title = 'Day options';
+    dayWrap.setAttribute('aria-label', dn + ' options: change meal, swap days, set time');
+    dayWrap.addEventListener('click', e => { e.stopPropagation(); openDayPickerSheet(iso); });
+    dayWrap.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDayPickerSheet(iso); } });
     cell.appendChild(dayWrap);
 
     // Badges: complexity first, then meal type. Both are plain buttons so nothing is lost.
@@ -5544,7 +5558,7 @@ ${shoppingHtml}
     return true;
   }
   // Pull the account's current name from the server, so a rename made on another phone arrives within about a minute.
-  var BUILD = '2026-12-18.10';    // shown in Settings so you can tell which copy of the app a phone is running
+  var BUILD = '2026-12-19.1';    // shown in Settings so you can tell which copy of the app a phone is running
   var nameCheck = 'not run yet';
   async function refreshAccountBoardName() {
     if (document.hidden || !auth || !auth.configured || !auth.user()) return;
