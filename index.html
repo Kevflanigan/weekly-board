@@ -844,6 +844,13 @@
   .rc-list li > span:not(.amt):not(.ing-text){flex:none;align-self:flex-start}
   .rc-list .cal-chip{border-color:transparent;font-size:12px;min-height:32px;margin:-6px 0;padding:2px 6px;opacity:.7}
   .rc-list .cal-chip.you{border-color:currentColor;opacity:1}
+
+  /* ---- first-run banner + account title spacing ---- */
+  .household-banner{display:none;align-items:center;gap:8px;margin:0 0 12px;padding:8px 8px 8px 14px;border:1px solid var(--border);border-radius:14px;background:var(--accent-soft);font-size:12px;line-height:1.4;color:var(--ink)}
+  .household-banner .hb-text{flex:1 1 auto;min-width:0}
+  .household-banner .hb-set{flex:none;min-height:34px;padding:0 14px;font-size:12px;background:#fff}
+  .household-banner .hb-x{flex:none;width:34px;height:34px;border:0;background:transparent;color:var(--ink-dim);font-size:16px;cursor:pointer}
+  #accountView header.top h1{margin-bottom:12px}
 </style>
 </head>
 <body>
@@ -917,6 +924,11 @@
 <div class="wrap">
 <div id="bootSplash" style="padding:64px 24px;text-align:center;font-family:'Space Mono','Courier New',monospace;font-size:13px;line-height:1.7;color:#78716C;">Loading Bored of Dinner&hellip;<br><span style="font-size:11px;">If this message stays, open this file in Chrome or Safari rather than a file preview.</span></div>
 <div id="boardView" style="display:none;">
+  <div id="householdBanner" class="household-banner" role="region" aria-label="Share with a partner">
+    <span class="hb-text">Sharing with a partner? Set up or join a household.</span>
+    <button type="button" class="btn ghost hb-set" id="householdBannerSet">Set up</button>
+    <button type="button" class="hb-x" id="householdBannerX" aria-label="Dismiss">✕</button>
+  </div>
   <header class="top">
     <div class="board-title-row" id="boardTitleRow"></div>
     <div class="header-actions">
@@ -3739,7 +3751,7 @@ water:0::1`;
     const ov = document.createElement('div'); ov.className = 'scan-ov'; ov.style.zIndex = '330'; ov.setAttribute('role', 'dialog');
     const box = document.createElement('div'); box.className = 'scan-box'; ov.appendChild(box);
     const h = document.createElement('h2'); h.textContent = title; box.appendChild(h);
-    const p = document.createElement('div'); p.className = 'rc-empty'; p.textContent = body; box.appendChild(p);
+    const p = document.createElement('div'); p.className = 'rc-empty'; p.textContent = body; p.style.whiteSpace = 'pre-line'; box.appendChild(p);
     const act = document.createElement('div'); act.className = 'scan-actions'; box.appendChild(act);
     const mkb = (t, c, f) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + c; b.textContent = t; b.addEventListener('click', f); act.appendChild(b); };
     mkb(okLabel, 'primary', () => { ov.remove(); fn(); }); mkb('Cancel', 'ghost', () => ov.remove());
@@ -4314,6 +4326,7 @@ ${shoppingHtml}
     document.getElementById('lockBothLbl').textContent = CUR_BOARD === 'lunch' ? 'Also lock dinners' : 'Also lock lunches';
     document.getElementById('shuffleAllTop').textContent = CUR_BOARD === 'lunch' ? '\uD83C\uDFB2 Shuffle lunches' : '\uD83C\uDFB2 Shuffle dinners';
     syncDinnerTimeBtn();
+    syncHouseholdBanner();
     if (weekLockedView.style.display !== 'none') renderWeekLockedView();
     if (recipeCardView.style.display !== 'none') renderRecipeCard();
     updateExampleBox();
@@ -4411,6 +4424,11 @@ ${shoppingHtml}
 
   function showSetup(msg, isError) { householdSetupEl.style.display = 'block'; householdInput.value = ''; setSetupMsg(msg || '', isError); renderWelcomeChips(); householdSetupEl.scrollTop = 0; }
   function hideSetup() { householdSetupEl.style.display = 'none'; }
+  function syncHouseholdBanner() {
+    const el = document.getElementById('householdBanner'); if (!el) return;
+    let off = false; try { off = !!localStorage.getItem('bod_hh_banner_off'); } catch (e) {}
+    el.style.display = (householdId === LOCAL_ONLY && !off) ? 'flex' : 'none';
+  }
 
   const BLANK_STATE_JSON = '{"meals":[],"plan":{},"startDate":null,"shoppingRemoved":[],"shoppingExtras":[],"pantryItems":[],"freezerItems":[],"tryRecipes":[]}';
   function blankState() { return { meals: [], plan: {}, startDate: todayISO(), shoppingRemoved: [], shoppingExtras: [], pantryItems: [], freezerItems: [], tryRecipes: [], lockedWeek: null, shoppingPinned: [], shoppingAisles: {}, shoppingAisleOrder: DEFAULT_AISLES.slice(), prefs: { frozen: true, pantry: true }, pinnedSkips: { week: null, items: [] }, lunch: newLunchBoard() }; }
@@ -4626,7 +4644,11 @@ ${shoppingHtml}
     if (gaps.length) msg = gaps.map(x => x.c + (x.c === 1 ? ' ' + BOARD_LABEL[x.n].toLowerCase() + ' isn\u2019t' : ' ' + BOARD_LABEL[x.n].toLowerCase() + 's aren\u2019t') + ' picked yet').join(' and ') + '. Lock anyway and move on to next week?';
     if (!both) msg += '\n\n' + BOARD_LABEL[other] + ' won\u2019t be locked, but it moves on to next week too so the two stay in step.';
     if (names.some(n => boardData(n).lockedWeek)) msg += '\n\nThis replaces the plan you locked earlier.';
-    if (!confirm(msg)) return;
+    askOk('Lock this week', msg, 'Lock week', () => doLockWeek(names, dates));
+  }
+
+  function doLockWeek(names, dates) {
+    const prev = { locks: names.map(n => [n, boardData(n).lockedWeek || null]), start: dates[0], checked: shoppingChecked };
     names.forEach(n => { boardData(n).lockedWeek = { start: dates[0], lockedAt: todayISO(), days: snapshotBoardWeek(n, dates) }; });
     setSharedWeek(addDaysISO(dates[0], 7));
     shoppingChecked = {};
@@ -4637,6 +4659,11 @@ ${shoppingHtml}
     const lm = document.getElementById('lockMsg');
     lm.textContent = 'Locked. Tap \u201CView locked\u201D to see it.';
     setTimeout(() => { lm.textContent = ''; }, 6000);
+    showUndoToast('Week locked', () => {
+      prev.locks.forEach(([n, lw]) => { boardData(n).lockedWeek = lw; });
+      setSharedWeek(prev.start); shoppingChecked = prev.checked; saveShoppingChecklistState();
+      persist(); render(); showBoardView(); window.scrollTo(0, 0);
+    });
   }
 
   function unlockWeek() {
@@ -4644,13 +4671,14 @@ ${shoppingHtml}
     if (!lw) return;
     const same = BOARDS.filter(n => boardData(n).lockedWeek && boardData(n).lockedWeek.start === lw.start);   // boards locked together unlock together, so the weeks stay aligned
     const what = same.length > 1 ? 'Unlock dinners and lunches' : 'Unlock this week';
-    if (!confirm(what + ' and go back to editing ' + (same.length > 1 ? 'them' : 'it') + '? Your plan for the following week is kept.')) return;
-    same.forEach(n => { boardData(n).lockedWeek = null; });
-    setSharedWeek(lw.start);
-    persist();
-    render();
-    showBoardView();
-    window.scrollTo(0, 0);
+    askOk(what, 'Go back to editing ' + (same.length > 1 ? 'them' : 'it') + '? Your plan for the following week is kept.', 'Unlock', () => {
+      same.forEach(n => { boardData(n).lockedWeek = null; });
+      setSharedWeek(lw.start);
+      persist();
+      render();
+      showBoardView();
+      window.scrollTo(0, 0);
+    });
   }
 
   // ---- Ingredient amounts + several-at-once parsing ----
@@ -5641,7 +5669,7 @@ ${shoppingHtml}
     return true;
   }
   // Pull the account's current name from the server, so a rename made on another phone arrives within about a minute.
-  var BUILD = '2026-12-19.6';    // shown in Settings so you can tell which copy of the app a phone is running
+  var BUILD = '2026-12-20.1';    // shown in Settings so you can tell which copy of the app a phone is running
   var nameCheck = 'not run yet';
   async function refreshAccountBoardName() {
     if (document.hidden || !auth || !auth.configured || !auth.user()) return;
@@ -6048,6 +6076,8 @@ ${shoppingHtml}
     submitSignup();
     hideSetup(); showBoardView(); render(); renderHouseholdBox();
   });
+  document.getElementById('householdBannerSet').addEventListener('click', () => showSetup());
+  document.getElementById('householdBannerX').addEventListener('click', () => { try { localStorage.setItem('bod_hh_banner_off', '1'); } catch (e) {} syncHouseholdBanner(); });
   document.getElementById('householdSkipBtn').addEventListener('click', async () => {
     if (!validateSignup()) return;
     submitSignup();
@@ -6077,10 +6107,9 @@ ${shoppingHtml}
     // A shared copy joins its household the first time it is opened on a device.
     if (!householdId && PRESET_HOUSEHOLD) { const k = parseHousehold(PRESET_HOUSEHOLD); if (k) { setHousehold(k); justJoined = true; } }
     if (!householdId) {
-      // First open: show the welcome page (optional questions + household setup).
-      STATE = blankState();
-      showBoardView(); render(); renderHouseholdBox();
-      showSetup();
+      // First open: go straight to the board on this device. Sharing with a partner is offered in a banner on the board.
+      setHousehold(LOCAL_ONLY);
+      await finishConnect();
       return;
     }
     if (justJoined) {
