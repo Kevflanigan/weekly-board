@@ -4945,9 +4945,23 @@ ${shoppingHtml}
     }
     actions.appendChild(msg); d.appendChild(actions);
     const closePreview = () => { preview.innerHTML = ''; clean.style.display = ''; };
-    clean.addEventListener('click', () => {
+    // AI first; if the Worker cannot do it, the built-in rules still run.
+    const askAI = async text => {
+      const hdr = { 'Content-Type': 'application/json' };
+      if (enforcing() && auth && auth.configured) { try { const ss = await auth.client.auth.getSession(), tok = ss && ss.data && ss.data.session && ss.data.session.access_token; if (tok) hdr.Authorization = 'Bearer ' + tok; } catch (e) { /* carry on without it */ } }
+      const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 30000);
+      try {
+        const r = await fetch(SCAN_WORKER_URL, { method: 'POST', headers: hdr, signal: stop.signal, body: JSON.stringify({ clean: o.kind, text }) });
+        const j = await r.json(), list = o.kind === 'method' ? j.steps : j.items;
+        return r.ok && Array.isArray(list) && list.length ? list : null;
+      } catch (e) { return null; } finally { clearTimeout(timer); }
+    };
+    clean.addEventListener('click', async () => {
       msg.textContent = '';
-      const b = ta.value.trim() ? o.build(ta.value) : null;
+      const text = ta.value.trim();
+      let ai = null;
+      if (text && text.length <= 6000) { clean.disabled = true; msg.textContent = 'Tidying\u2026'; ai = await askAI(text); clean.disabled = false; msg.textContent = ai ? 'Tidied by AI. Please check it.' : 'AI not available, so basic clean up was used.'; }
+      const b = text ? o.build(text, ai) : null;
       if (!b || !b.count()) { msg.textContent = o.empty; return; }
       preview.innerHTML = ''; preview.appendChild(b.node);
       const bar = spEl('div', 'bulk-actions'), add = spEl('button', 'btn primary'), back = spEl('button', 'btn ghost', 'Back to my text');
@@ -4967,9 +4981,10 @@ ${shoppingHtml}
       hint: 'Say your ingredients out loud, saying \u201Ccomma\u201D between each one. Then tap Clean up to split them into quantities and ingredients. You can check and change each one before adding.',
       placeholder: 'e.g. 500 grams chicken thighs, 1 onion, 2 cloves of garlic, 2 tablespoons olive oil',
       one: 'ingredient', many: 'ingredients', empty: 'Say or paste some ingredients first.', nothingNew: 'Nothing new to add (they are already on the list).', allowFile: true,
-      build: text => {
+      kind: 'ingredients',
+      build: (text, ai) => {
         const node = spEl('div', 'sp-list');
-        spokenToIngredientLines(text).map(parseIngredientLine).filter(Boolean).forEach(p => {
+        (ai || spokenToIngredientLines(text).map(parseIngredientLine).filter(Boolean)).forEach(p => {
           const row = spEl('div', 'sp-row' + (p.flags && p.flags.length ? ' sp-check' : '')); if (p.flags && p.flags.length) row.title = 'Please check this one';
           const q = spEl('input', 'rc-in sp-qty'); q.type = 'text'; q.maxLength = 32; q.placeholder = 'Quantity'; q.value = p.amount || ''; q.setAttribute('aria-label', 'Quantity to add');
           const n = spEl('input', 'rc-in sp-name'); n.type = 'text'; n.maxLength = 80; n.placeholder = 'Ingredient'; n.value = p.name || ''; n.setAttribute('aria-label', 'Ingredient to add');
@@ -4997,10 +5012,11 @@ ${shoppingHtml}
       hint: 'Say your method out loud. Say \u201Cnext step\u201D between steps if you like. Long stretches are split at words like \u201Cthen\u201D and at cooking actions such as add, stir or simmer. Then tap Clean up to split it into steps. You can check and change each one before adding.',
       placeholder: 'e.g. Heat the oven to 200 degrees. Roast the chicken for 40 minutes. Rest for 10 minutes, then slice.',
       one: 'step', many: 'steps', empty: 'Say or paste your method first.', nothingNew: 'No steps to add.',
-      build: text => {
+      kind: 'method',
+      build: (text, ai) => {
         const node = spEl('div', 'sp-list');
         const renumber = () => node.querySelectorAll('.sp-steprow .rc-stepnum').forEach((e, i) => { e.textContent = String(i + 1); });
-        spokenToSteps(text).forEach(st => {
+        (ai || spokenToSteps(text)).forEach(st => {
           const row = spEl('div', 'sp-steprow'), num = spEl('span', 'rc-stepnum', '1');
           const ta = spEl('textarea', 'rc-in'); ta.rows = 2; ta.maxLength = 600; ta.value = st; ta.setAttribute('aria-label', 'Step to add');
           const del = spEl('button', 'rc-mini', '\u00D7'); del.type = 'button'; del.title = 'Remove step';
@@ -5695,7 +5711,7 @@ ${shoppingHtml}
     return true;
   }
   // Pull the account's current name from the server, so a rename made on another phone arrives within about a minute.
-  var BUILD = '2026-12-23.5';    // shown in Settings so you can tell which copy of the app a phone is running
+  var BUILD = '2026-12-23.6';    // shown in Settings so you can tell which copy of the app a phone is running
   var nameCheck = 'not run yet';
   async function refreshAccountBoardName() {
     if (document.hidden || !auth || !auth.configured || !auth.user()) return;
