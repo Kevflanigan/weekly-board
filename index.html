@@ -851,6 +851,8 @@
   .household-banner .hb-set{flex:none;min-height:34px;padding:0 14px;font-size:12px;background:#fff}
   .household-banner .hb-x{flex:none;width:34px;height:34px;border:0;background:transparent;color:var(--ink-dim);font-size:16px;cursor:pointer}
   #accountView header.top h1{margin-bottom:12px}
+
+  .bulk-add details > summary::before{content:'+ '!important}.bulk-add details[open] > summary::before{content:'\2212  '!important}
 </style>
 </head>
 <body>
@@ -4902,9 +4904,12 @@ ${shoppingHtml}
   function buildSpokenPanel(o) {
     const d = spEl('details', 'bulk-add'); d.appendChild(spEl('summary', '', '\uD83C\uDFA4  ' + o.summary));
     if (o.open) d.open = true;
-    d.appendChild(spEl('div', 'bulk-help', o.hint));
+    const help = spEl('div', 'bulk-help', o.hint); help.style.display = 'none';
+    const q = spEl('button', 'btn ghost', '?'); q.type = 'button'; q.setAttribute('aria-label', 'How this works'); q.setAttribute('aria-expanded', 'false'); q.style.cssText = 'min-width:40px;margin:8px 0;padding:6px 12px;';
+    q.addEventListener('click', () => { const show = help.style.display === 'none'; help.style.display = show ? '' : 'none'; q.setAttribute('aria-expanded', String(show)); });
+    d.appendChild(q); d.appendChild(help);
     const ta = spEl('textarea', 'rc-in'); ta.rows = 5; ta.maxLength = 20000; ta.placeholder = o.placeholder; ta.setAttribute('aria-label', o.summary);
-    const speak = spEl('button', 'btn primary sp-mic', '\uD83C\uDFA4  Tap here, then speak'); speak.type = 'button';
+    const speak = spEl('button', 'btn ghost sp-mic', '\uD83C\uDFA4  Tap here, then speak'); speak.type = 'button';
     const guide = spEl('div', 'sp-guide'); guide.style.display = 'none'; guide.setAttribute('role', 'status');
     const g1 = spEl('div', 'sp-guide-main'), g2 = spEl('div', 'sp-guide-tip'); guide.appendChild(g1); guide.appendChild(g2);
     const showGuide = () => {
@@ -4917,7 +4922,7 @@ ${shoppingHtml}
     d.appendChild(speak); d.appendChild(guide); d.appendChild(ta);
     const preview = spEl('div', 'sp-preview'); d.appendChild(preview);
     const actions = spEl('div', 'bulk-actions'), msg = spEl('span', 'bulk-help'); msg.style.margin = '0';
-    const clean = spEl('button', 'btn primary', 'Clean up'); clean.type = 'button'; actions.appendChild(clean);
+    const clean = spEl('button', 'btn ghost', 'Clean up'); clean.type = 'button'; actions.appendChild(clean);
     if (o.allowFile) {
       const file = document.createElement('input'); file.type = 'file'; file.accept = '.txt,.csv,text/plain'; file.style.display = 'none';
       const upload = spEl('button', 'btn ghost', 'Upload a text file'); upload.type = 'button';
@@ -4926,7 +4931,7 @@ ${shoppingHtml}
         const f = file.files && file.files[0]; if (!f) return;
         const r = new FileReader(); r.onload = () => { ta.value = String(r.result || '').slice(0, 20000); msg.textContent = 'Loaded. Tap Clean up.'; }; r.readAsText(f); file.value = '';
       });
-      actions.appendChild(upload); actions.appendChild(file);
+      const more = spEl('details'), ms = spEl('summary', 'bulk-help', 'More'); more.appendChild(ms); more.appendChild(upload); more.appendChild(file); actions.appendChild(more);
     }
     actions.appendChild(msg); d.appendChild(actions);
     const closePreview = () => { preview.innerHTML = ''; clean.style.display = ''; };
@@ -4977,7 +4982,7 @@ ${shoppingHtml}
   }
   function buildSpokenSteps(m, syncCurrent) {
     return buildSpokenPanel({
-      open: !(m.method || []).length,
+      open: false,
       summary: 'Speak or paste your method',
       hint: 'Say your method out loud. Say \u201Cnext step\u201D between steps if you like. Long stretches are split at words like \u201Cthen\u201D and at cooking actions such as add, stir or simmer. Then tap Clean up to split it into steps. You can check and change each one before adding.',
       placeholder: 'e.g. Heat the oven to 200 degrees. Roast the chicken for 40 minutes. Rest for 10 minutes, then slice.',
@@ -5045,13 +5050,14 @@ ${shoppingHtml}
 
   // ---- Recipe card page ----
   let rcPeople = null, rcMealId = null, rcFrom = 'recipes', rcEditing = false, rcMethodEditingDone = false;
+  let rcAddMode = {};   // per recipe: 'import' or 'type'
   function hasCardDetail(m) {
     return (Array.isArray(m.method) && m.method.length) || (Array.isArray(m.amounts) && m.amounts.length) || m.servings || m.prep || m.cook || m.notes;
   }
   function openRecipeCard(mealId, from) {
     const m = mealById(mealId);
     if (!m) return;
-    rcMealId = mealId; rcFrom = from || 'recipes'; rcPeople = null; rcMethodEditingDone = false;
+    rcMealId = mealId; rcFrom = from || 'recipes'; rcAddMode = {}; rcPeople = null; rcMethodEditingDone = false;
     rcEditing = !hasCardDetail(m) && rcFrom !== 'board' && rcFrom !== 'locked';
     [boardView, ingredientsView, shoppingView, freezerView, recipesView, tryView, weekLockedView].forEach(v => { v.style.display = 'none'; });
     recipeCardView.style.display = '';
@@ -5669,7 +5675,7 @@ ${shoppingHtml}
     return true;
   }
   // Pull the account's current name from the server, so a rename made on another phone arrives within about a minute.
-  var BUILD = '2026-12-20.1';    // shown in Settings so you can tell which copy of the app a phone is running
+  var BUILD = '2026-12-23.3';    // shown in Settings so you can tell which copy of the app a phone is running
   var nameCheck = 'not run yet';
   async function refreshAccountBoardName() {
     if (document.hidden || !auth || !auth.configured || !auth.user()) return;
@@ -5858,7 +5864,8 @@ ${shoppingHtml}
     const bb = rcBox('The basics');
     const nameIn = mk('input', 'rc-in'); nameIn.type = 'text'; nameIn.maxLength = 60; nameIn.value = m.name; nameIn.setAttribute('aria-label', 'Recipe name');
     nameIn.addEventListener('change', () => renameMeal(m.id, nameIn.value));
-    bb.appendChild(nameIn);
+    const small = 'display:block;font-size:11px;font-weight:700;color:var(--ink-dim);';
+    const nameLab = mk('label', '', 'Recipe name'); nameLab.style.cssText = small; nameIn.style.marginTop = '4px'; nameLab.appendChild(nameIn); bb.appendChild(nameLab);
     const metaRow = mk('div', 'rc-meta-edit'); metaRow.style.marginTop = '12px';
     [['servings', 'Serves', '4'], ['prep', 'Prep (min)', '15'], ['cook', 'Cook (min)', '40']].forEach(([key, label, ph]) => {
       const lab = mk('label', '', label);
@@ -5867,8 +5874,8 @@ ${shoppingHtml}
       lab.appendChild(inp); metaRow.appendChild(lab);
     });
     bb.appendChild(metaRow);
-    const effLab = mk('label', '', 'Complexity'); effLab.style.cssText = 'display:block;margin-top:12px';
-    const effSel = mk('select', 'rc-in'); effSel.setAttribute('aria-label', 'Meal complexity');
+    const effLab = mk('label', '', 'Complexity'); effLab.style.cssText = 'display:block;margin-top:12px;font-size:11px;font-weight:700;color:var(--ink-dim)';
+    const effSel = mk('select', 'rc-in'); effSel.setAttribute('aria-label', 'Meal complexity'); effSel.style.marginTop = '4px';
     const autoOpt = mk('option', '', 'Auto (estimated: ' + effortLevel(estimateMealEffort(m)).label + ')'); autoOpt.value = ''; effSel.appendChild(autoOpt);
     EFFORT_LEVELS.forEach(l => { const o = mk('option', '', l.label); o.value = l.id; effSel.appendChild(o); });
     effSel.value = EFFORT_RANK[m.effort] ? m.effort : '';
@@ -5877,11 +5884,11 @@ ${shoppingHtml}
     body.appendChild(bb);
 
     // Reuse the same camera/gallery recipe scanner used by the New Recipe flow, but update this recipe in place.
-    const scanBox = rcBox('Import ingredients from a photo');
+    const scanBox = rcBox('Import from a photo');
     scanBox.appendChild(mk('div', 'rc-empty', 'Take a picture of a printed recipe or upload a photo/screenshot. Review the extracted details before they replace this recipe.'));
     const scanEditBtn = mk('button', 'btn orange', '\u{1F4F7} Take a photo or upload a picture');
     scanEditBtn.type = 'button';
-    scanEditBtn.addEventListener('click', () => openScan({ target: 'edit', mealId: m.id }));
+    scanEditBtn.addEventListener('click', () => (rcAddMode[m.id] = 'type', openScan({ target: 'edit', mealId: m.id })));
     scanBox.appendChild(scanEditBtn);
     body.appendChild(scanBox);
 
@@ -5913,8 +5920,8 @@ ${shoppingHtml}
     });
     const addRow = mk('div', 'rc-row'); addRow.style.marginTop = '12px'; addRow.style.flexWrap='wrap';
     const aAmt = mk('input', 'rc-in rc-amt-in'); aAmt.type = 'text'; aAmt.maxLength = 32; aAmt.placeholder = 'Quantity'; aAmt.setAttribute('aria-label', 'New ingredient quantity'); aAmt.style.flex='0 0 105px';
-    const aNm = mk('input', 'rc-in'); aNm.type = 'text'; aNm.maxLength = 80; aNm.placeholder = 'Add an ingredient'; aNm.setAttribute('aria-label', 'New ingredient'); aNm.style.flex='1 1 140px';
-    const aBtn = mk('button', 'btn primary', 'Add'); aBtn.type = 'button'; aBtn.style.cssText = 'flex:0 0 auto;padding:10px 16px;';
+    const aNm = mk('input', 'rc-in'); aNm.type = 'text'; aNm.maxLength = 80; aNm.placeholder = 'e.g. 500g beef short rib'; aNm.setAttribute('aria-label', 'New ingredient'); aNm.style.flex='1 1 140px';
+    const aBtn = mk('button', 'btn ghost', 'Add'); aBtn.type = 'button'; aBtn.style.cssText = 'flex:0 0 auto;padding:10px 16px;';
     const submit = () => {
       let name=aNm.value.trim(), amount=aAmt.value.trim();
       if (!name) { aNm.focus(); return; }
@@ -5928,8 +5935,9 @@ ${shoppingHtml}
     aBtn.addEventListener('click', submit);
     aNm.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
     aAmt.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
+    aAmt.style.display = 'none'; addRow.style.flexWrap = 'nowrap';
     addRow.append(aAmt,aNm,aBtn); ib.appendChild(addRow);
-    ib.appendChild(buildSpokenIngredients(m.id, { open: !(m.ingredients || []).length }));
+    ib.appendChild(buildSpokenIngredients(m.id, { open: false }));
     body.appendChild(ib);
 
     // Method remains editable until the single Complete editing action is pressed.
@@ -5950,7 +5958,7 @@ ${shoppingHtml}
       col.appendChild(up); col.appendChild(down);
       row.appendChild(ta); row.appendChild(col); row.appendChild(del); mb.appendChild(row);
     });
-    const addStep = mk('button', 'btn primary', '+ Add a step'); addStep.type = 'button'; addStep.style.cssText = 'flex:0 0 auto;margin-top:6px;padding:10px 18px;';
+    const addStep = mk('button', 'btn ghost', '+ Add a step'); addStep.type = 'button'; addStep.style.cssText = 'flex:0 0 auto;margin-top:6px;padding:10px 18px;';
     addStep.addEventListener('click', () => {
       m.method = Array.from(mb.querySelectorAll('.rc-row textarea')).map(ta => ta.value);
       m.method.push(''); renderRecipeCard();
@@ -5967,11 +5975,25 @@ ${shoppingHtml}
     nb.appendChild(notes);
     body.appendChild(nb);
 
+    // Show only what the chosen way of adding needs. Nothing is removed, only hidden, so saving still reads every field.
+    const choice = rcBox('Ingredients and method');
+    const pick = mk('div'); pick.style.cssText = 'display:flex;gap:8px;';
+    const impBtn = mk('button', 'btn ghost', 'Import it'), typeBtn = mk('button', 'btn ghost', 'Type it myself');
+    const showMode = () => {
+      const mode = rcAddMode[m.id] || ((m.ingredients.length || m.method.length) ? 'type' : '');
+      scanBox.style.display = mode === 'import' ? '' : 'none';
+      ib.style.display = mb.style.display = mode === 'type' ? '' : 'none';
+      [[impBtn, 'import'], [typeBtn, 'type']].forEach(([b, id]) => { b.style.boxShadow = mode === id ? 'inset 0 0 0 2px var(--accent)' : 'none'; b.setAttribute('aria-pressed', String(mode === id)); });
+    };
+    [[impBtn, 'import'], [typeBtn, 'type']].forEach(([b, id]) => { b.type = 'button'; b.style.cssText = 'flex:1;justify-content:center;'; b.addEventListener('click', () => { rcAddMode[m.id] = id; showMode(); }); pick.appendChild(b); });
+    choice.appendChild(pick); body.insertBefore(choice, scanBox); showMode();
+
     // One final action commits the complete recipe and exits editing mode.
     const complete = mk('button', 'btn primary', 'Complete editing');
-    complete.type = 'button';
-    complete.style.cssText = 'display:flex;width:100%;margin:18px 0 8px;';
+    complete.type = 'button'; complete.classList.add('rc-complete');
+    complete.style.cssText = 'display:flex;width:100%;margin:18px 0 8px;position:sticky;bottom:calc(84px + env(safe-area-inset-bottom, 0px));z-index:20;';
     complete.addEventListener('click', () => {
+      if (aNm.value.trim()) { submit(); const next = document.querySelector('#rcBody .rc-complete'); if (next && next !== complete) { next.click(); return; } }
       const basics = bb.querySelectorAll('input.rc-in');
       const finalName = basics[0].value.trim();
       if (finalName && finalName !== m.name) renameMeal(m.id, finalName);
