@@ -860,6 +860,9 @@
   .scan-pinned{position:sticky;bottom:0;z-index:5;background:var(--bg);box-shadow:0 40px 0 var(--bg);padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px));justify-content:center;flex-wrap:wrap}
   .scan-pinned .btn.primary{flex:1 0 100%;justify-content:center}
   .scan-pinned .btn.scan-link{background:none!important;border:0!important;box-shadow:none!important;text-decoration:underline;color:var(--accent-deep)!important;padding:6px 14px}
+
+  .scan-line{position:relative;padding-right:36px!important}
+  .scan-line::after{content:'\270E';position:absolute;right:6px;top:50%;transform:translateY(-50%);font-size:18px;color:var(--accent-deep)}
 </style>
 </head>
 <body>
@@ -5692,7 +5695,7 @@ ${shoppingHtml}
     return true;
   }
   // Pull the account's current name from the server, so a rename made on another phone arrives within about a minute.
-  var BUILD = '2026-12-23.4';    // shown in Settings so you can tell which copy of the app a phone is running
+  var BUILD = '2026-12-23.5';    // shown in Settings so you can tell which copy of the app a phone is running
   var nameCheck = 'not run yet';
   async function refreshAccountBoardName() {
     if (document.hidden || !auth || !auth.configured || !auth.user()) return;
