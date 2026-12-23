@@ -853,6 +853,13 @@
   #accountView header.top h1{margin-bottom:12px}
 
   .bulk-add details > summary::before{content:'+ '!important}.bulk-add details[open] > summary::before{content:'\2212  '!important}
+
+  .scan-line{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--border);padding:10px 2px;font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
+  .scan-line small{display:block;font-size:12px;color:var(--ink-dim)}
+  .scan-more{margin:14px 0}.scan-more>summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--accent-deep);padding:8px 0}
+  .scan-pinned{position:sticky;bottom:0;z-index:5;background:var(--bg);box-shadow:0 40px 0 var(--bg);padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px));justify-content:center;flex-wrap:wrap}
+  .scan-pinned .btn.primary{flex:1 0 100%;justify-content:center}
+  .scan-pinned .btn.scan-link{background:none!important;border:0!important;box-shadow:none!important;text-decoration:underline;color:var(--accent-deep)!important;padding:6px 14px}
 </style>
 </head>
 <body>
@@ -5137,23 +5144,33 @@ ${shoppingHtml}
           return { amount: BOD.amountString(p), name: p.name, prep: [p.note ? '(' + p.note + ')' : '', p.prep].filter(Boolean).join(', '), check: p.flags.length > 0 || unc.has('ingredients[' + i + ']') }; }) };
       box.innerHTML = ''; box.appendChild(mk('h2', '', 'Check the recipe'));
       box.appendChild(mk('div', 'rc-empty', 'Highlighted fields were hard to read. Nothing is saved until you tap Save.'));
-      const field = (label, key, flag, note, area) => { box.appendChild(mk('label', '', label)); const i = mk(area ? 'textarea' : 'input', 'rc-in' + (flag ? ' scan-flag' : '')); if (area) i.rows = area; else i.type = 'text'; i.value = d[key];
-        i.addEventListener('input', () => { d[key] = i.value; }); box.appendChild(i); if (flag && note) box.appendChild(mk('div', 'scan-note', note)); return i; };
+      const field = (label, key, flag, note, area, to) => { const host = to || box; host.appendChild(mk('label', '', label)); const i = mk(area ? 'textarea' : 'input', 'rc-in' + (flag ? ' scan-flag' : '')); if (area) i.rows = area; else i.type = 'text'; i.value = d[key];
+        i.addEventListener('input', () => { d[key] = i.value; }); host.appendChild(i); if (flag && note) host.appendChild(mk('div', 'scan-note', note)); return i; };
       const nm = field('Recipe name', 'name', !d.name || unc.has('name'), 'Check the name.'); nm.maxLength = 60;
       field('Serves (needed for scaling)', 'servings', !d.servings || unc.has('servings'), d.servings ? 'Check this number.' : 'Not on the page. Enter how many this makes.').inputMode = 'decimal';
-      d.kcal = r.calories_per_serving || ''; if (!toTry) field('Calories per serving (optional, only if printed)', 'kcal', false).inputMode = 'numeric';
-      field('Prep (min)', 'prep', unc.has('prep_minutes')); field('Cook (min)', 'cook', unc.has('cook_minutes'));
-      if (!toTry) { box.appendChild(mk('label', '', 'Category')); const cs = mk('select', 'rc-in');
+      const more = mk('details', 'scan-more'); more.appendChild(mk('summary', '', 'More details')); more.open = unc.has('prep_minutes') || unc.has('cook_minutes'); box.appendChild(more);
+      d.kcal = r.calories_per_serving || ''; if (!toTry) field('Calories per serving (optional, only if printed)', 'kcal', false, '', 0, more).inputMode = 'numeric';
+      field('Prep (min)', 'prep', unc.has('prep_minutes'), '', 0, more); field('Cook (min)', 'cook', unc.has('cook_minutes'), '', 0, more);
+      if (!toTry) { more.appendChild(mk('label', '', 'Category')); const cs = mk('select', 'rc-in');
       Object.keys(CATEGORY_META).forEach(k => { const o = mk('option', '', CATEGORY_META[k].label); o.value = k; if (k === d.category) o.selected = true; cs.appendChild(o); });
-      cs.addEventListener('change', () => { d.category = cs.value; }); box.appendChild(cs); }
-      { const l = mk('label', '', 'Ingredients: amount, name, preparation'); l.appendChild(mk('span', 'beta-pill', 'Beta')); box.appendChild(l); } const list = mk('div'); box.appendChild(list);
+      cs.addEventListener('change', () => { d.category = cs.value; }); more.appendChild(cs); }
+      { const l = mk('label', '', 'Ingredients (tap to edit)'); l.appendChild(mk('span', 'beta-pill', 'Beta')); box.appendChild(l); } const list = mk('div'); box.appendChild(list);
       const draw = () => { list.innerHTML = ''; d.ing.forEach((x, i) => { const row = mk('div', 'scan-ing');
         [['amount', 'Amount', ''], ['name', 'Ingredient', ''], ['prep', 'Preparation (diced, plus extra\u2026)', 'p']].forEach(([k, ph, cl]) => { const inp = mk('input', 'rc-in ' + cl + (x.check ? ' scan-flag' : '')); inp.type = 'text'; inp.placeholder = ph; inp.value = x[k]; inp.setAttribute('aria-label', ph + ' ' + (i + 1)); inp.addEventListener('input', () => { x[k] = inp.value; }); row.appendChild(inp); });
         const del = mk('button', 'rc-mini', '\u00d7'); del.type = 'button'; del.setAttribute('aria-label', 'Remove ingredient ' + (i + 1)); del.addEventListener('click', () => { d.ing.splice(i, 1); draw(); });
-        row.insertBefore(del, row.children[2]); list.appendChild(row); }); };
+        row.insertBefore(del, row.children[2]);
+        const line = mk('button', 'scan-line' + (x.check ? ' scan-flag' : '')); line.type = 'button';
+        const paint = () => { line.textContent = ''; line.appendChild(mk('span', '', [fractions(x.amount), x.name].filter(Boolean).join(' ') || 'New ingredient')); const small = [x.prep, x.check ? 'Please check' : ''].filter(Boolean).join(' \u00b7 '); if (small) line.appendChild(mk('small', '', small)); };
+        const open = show => { row.style.display = show ? '' : 'none'; line.setAttribute('aria-expanded', String(show)); };
+        paint(); open(!x.name); row.addEventListener('input', paint); line.addEventListener('click', () => open(row.style.display === 'none'));
+        list.appendChild(line); list.appendChild(row); }); };
+      const fractions = a => String(a || '').replace(/(\d*)\.(\d+)/g, (m, w, f) => { const v = Number('0.' + f), hit = [[0.5,'\u00bd'],[0.25,'\u00bc'],[0.75,'\u00be'],[0.33,'\u2153'],[0.67,'\u2154'],[0.17,'\u2159'],[0.125,'\u215b'],[0.13,'\u215b']].find(q => Math.abs(q[0] - v) < 0.006); return hit ? (Number(w) ? w : '') + hit[1] : m; });
       draw(); box.appendChild(btn('+ Add ingredient', 'ghost', () => { d.ing.push({ amount: '', name: '', prep: '', check: false }); draw(); }));
-      field('Method (one step per line)', 'method', unc.has('method[0]') || [...unc].some(u => /^method/.test(u)), 'Some steps were hard to read.', 8); field('Notes', 'notes', false, '', 3);
-      const act = mk('div', 'scan-actions');
+      field('Method (one step per line)', 'method', unc.has('method[0]') || [...unc].some(u => /^method/.test(u)), 'Some steps were hard to read.', 8);
+      if (!d.method.trim()) { box.appendChild(mk('div', 'scan-note', 'No method found. Type it above, or add another photo of the method. Reading again replaces any changes made here.'));
+        if (imgs.length < 3) box.appendChild(btn('Add another photo', 'ghost', () => stepCapture())); }
+      field('Notes', 'notes', false, '', 3);
+      const act = mk('div', 'scan-actions scan-pinned');
       act.appendChild(btn(toTry ? 'Save to try list' : 'Save recipe', 'primary', () => {
         if (!d.name.trim()) { nm.focus(); nm.classList.add('scan-flag'); return; }
         if (toTry) {   // same review screen, saved into the Recipes to try holding area (ingredients as readable lines)
@@ -5180,7 +5197,7 @@ ${shoppingHtml}
         }
         STATE.meals.push(m); render(); persist(); close(); openRecipeCard(id, 'recipes');
       }));
-      act.appendChild(btn('Start again', 'ghost', () => { imgs = []; stepCapture(); })); act.appendChild(btn('Cancel', 'ghost', close)); box.appendChild(act);
+      act.appendChild(btn('Start again', 'scan-link', () => { imgs = []; stepCapture(); })); act.appendChild(btn('Cancel', 'scan-link', close)); box.appendChild(act);
     }
     stepCapture();
   }
@@ -5675,7 +5692,7 @@ ${shoppingHtml}
     return true;
   }
   // Pull the account's current name from the server, so a rename made on another phone arrives within about a minute.
-  var BUILD = '2026-12-23.3';    // shown in Settings so you can tell which copy of the app a phone is running
+  var BUILD = '2026-12-23.4';    // shown in Settings so you can tell which copy of the app a phone is running
   var nameCheck = 'not run yet';
   async function refreshAccountBoardName() {
     if (document.hidden || !auth || !auth.configured || !auth.user()) return;
